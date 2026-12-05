@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+/* 길친구 디자인 토큰 (디자인 캔버스와 같은 값) */
+@theme {
+  /* 영문·숫자는 Geist, 한글은 Pretendard */
+  --font-sans: var(--font-geist-sans), "Pretendard Variable", Pretendard, system-ui, sans-serif;
+
+  --color-brand: #8b78d6;        /* 메인: 선택 테두리, 포커스 */
+  --color-brand-strong: #6d58c7; /* 주 버튼 (흰 글씨 대비 5.4:1) */
+  --color-brand-ink: #5a45ae;    /* 보라 글씨 */
+  --color-brand-soft: #f0ecfa;   /* 보조: 선택 배경, 옅은 버튼 */
+
+  --color-slope-1: #6cc4a4;
+  --color-slope-2: #f2c94c;
+  --color-slope-3: #f2994a;
+  --color-slope-4: #c9463f;
+  --color-slope-5: #7a1f3d;
+}
+
+@layer base {
+  body {
+    @apply bg-white text-zinc-900 antialiased;
+  }
+}
+
+@layer base {
+  /* 키보드로 이동할 때 보이는 테두리 (각 요소에서 덮어쓸 수 있게 base 층에 둔다) */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+/* 옆으로 넘기는 칩 줄: 스크롤 막대만 숨김 */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* 큰 글씨 모드: 글자·버튼·간격이 rem 단위라 루트 크기만 바꾸면 화면 전체가 같이 커진다.
+   기본(100%)은 휴대폰 글자 크기 설정도 그대로 따라간다. */
+html[data-font="LARGE"] { font-size: 112.5%; }
+html[data-font="XLARGE"] { font-size: 125%; }
+
+/* 확인 창 (<dialog>) */
+dialog::backdrop { background: rgb(24 24 27 / 0.45); }

@@ -1,0 +1,150 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { splitPathBySections } from "@/lib/geo";
+import { slopeOf } from "@/lib/slope";
+
+const KAKAO_KEY = process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY;
+
+/**
+ * 경로 지도.
+ * - NEXT_PUBLIC_KAKAO_MAP_JS_KEY 가 있으면 카카오 지도 위에 경로를 그린다.
+ * - 키가 없으면 간단한 미리보기 지도(SVG)로 그린다.
+ */
+export default function RouteMap({ origin, destination, routes = [], selectedId }) {
+  return KAKAO_KEY ? (
+    <KakaoRouteMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
+  ) : (
+    <PreviewMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
+  );
+}
+
+function loadKakao() {
+  if (typeof window === "undefined") return Promise.reject();
+  if (window.kakao?.maps?.LatLng) return Promise.resolve(window.kakao);
+  if (!window.__kakaoLoading) {
+    window.__kakaoLoading = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_KEY}&autoload=false`;
+      s.onload = () => window.kakao.maps.load(() => resolve(window.kakao));
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  return window.__kakaoLoading;
+}
+
+function KakaoRouteMap({ origin, destination, routes, selectedId }) {
+  const box = useRef(null);
+  const map = useRef(null);
+  const drawn = useRef([]);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    loadKakao()
+      .then((kakao) => {
+        if (!alive || !box.current) return;
+        if (!map.current) {
+          map.current = new kakao.maps.Map(box.current, {
+            center: new kakao.maps.LatLng(origin.lat, origin.lng),
+            level: 4,
+          });
+        }
+        drawn.current.forEach((o) => o.setMap(null));
+        drawn.current = [];
+        const bounds = new kakao.maps.LatLngBounds();
+        const ordered = [...routes].sort((a) => (a.id === selectedId ? 1 : -1)); // 선택한 경로를 맨 위에
+        for (const r of ordered) {
+          const selected = r.id === selectedId;
+          for (const part of splitPathBySections(r.path, r.sections)) {
+            const line = new kakao.maps.Polyline({
+              map: map.current,
+              path: part.coords.map(([lat, lng]) => new kakao.maps.LatLng(lat, lng)),
+              strokeWeight: selected ? 8 : 5,
+              strokeColor: selected ? getComputedStyle(document.documentElement).getPropertyValue(`--color-slope-${part.level}`).trim() || "#8b78d6" : "#a1a1aa",
+              strokeOpacity: selected ? 1 : 0.6,
+            });
+            drawn.current.push(line);
+            part.coords.forEach(([lat, lng]) => bounds.extend(new kakao.maps.LatLng(lat, lng)));
+          }
+        }
+        for (const p of [origin, destination].filter(Boolean)) {
+          const marker = new kakao.maps.Marker({ map: map.current, position: new kakao.maps.LatLng(p.lat, p.lng), title: p.name });
+          drawn.current.push(marker);
+          bounds.extend(new kakao.maps.LatLng(p.lat, p.lng));
+        }
+        if (destination) map.current.setBounds(bounds, 40, 40, 40, 40);
+      })
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [origin, destination, routes, selectedId]);
+
+  if (failed) return <PreviewMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />;
+  return <div ref={box} className="absolute inset-0" role="region" aria-label="경로 지도" />;
+}
+
+/** 지도 키 없이 보는 미리보기 지도 */
+function PreviewMap({ origin, destination, routes, selectedId }) {
+  const W = 1000;
+  const H = 800;
+  const project = useMemo(() => {
+    const pts = [origin, destination].filter(Boolean).map((p) => [p.lat, p.lng]);
+    routes.forEach((r) => r.path.forEach((p) => pts.push(p)));
+    const lats = pts.map((p) => p[0]);
+    const lngs = pts.map((p) => p[1]);
+    let minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    const pad = 0.004;
+    minLat -= pad; maxLat += pad; minLng -= pad; maxLng += pad;
+    const sx = W / (maxLng - minLng);
+    const sy = H / (maxLat - minLat);
+    const s = Math.min(sx, sy);
+    const ox = (W - (maxLng - minLng) * s) / 2;
+    const oy = (H - (maxLat - minLat) * s) / 2;
+    return ([lat, lng]) => [ox + (lng - minLng) * s, oy + (maxLat - lat) * s];
+  }, [origin, destination, routes]);
+
+  const ordered = [...routes].sort((a) => (a.id === selectedId ? 1 : -1));
+  const o = project([origin.lat, origin.lng]);
+  const d = destination ? project([destination.lat, destination.lng]) : null;
+
+  return (
+    <svg className="absolute inset-0 size-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label="경로를 구간별 경사 색으로 표시한 미리보기 지도">
+      <rect width={W} height={H} fill="#ebe8f1" />
+      <g stroke="#ffffff" strokeLinecap="round" fill="none">
+        {[120, 300, 480, 660].map((y) => <path key={`h${y}`} d={`M0 ${y}H${W}`} strokeWidth="18" />)}
+        {[150, 400, 650, 880].map((x) => <path key={`v${x}`} d={`M${x} 0V${H}`} strokeWidth="18" />)}
+        {[210, 570].map((y) => <path key={`hh${y}`} d={`M0 ${y}H${W}`} strokeWidth="8" />)}
+        {[275, 525, 765].map((x) => <path key={`vv${x}`} d={`M${x} 0V${H}`} strokeWidth="8" />)}
+      </g>
+      <rect x="560" y="150" width="200" height="120" rx="14" fill="#d3ebdc" />
+      {ordered.map((r) => {
+        const selected = r.id === selectedId;
+        return splitPathBySections(r.path, r.sections).map((part, i) => (
+          <polyline
+            key={`${r.id}-${i}`}
+            points={part.coords.map((c) => project(c).join(",")).join(" ")}
+            fill="none"
+            stroke={selected ? slopeOf(part.level).color : "#a1a1aa"}
+            strokeOpacity={selected ? 1 : 0.7}
+            strokeWidth={selected ? 11 : 7}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ));
+      })}
+      <circle cx={o[0]} cy={o[1]} r="11" fill="#8b78d6" stroke="#fff" strokeWidth="4" />
+      {d && (
+        <path
+          transform={`translate(${d[0]} ${d[1]})`}
+          d="M0 0c-10-10-16-16-16-24a16 16 0 0 1 32 0c0 8-6 14-16 24z"
+          fill="#5a45ae"
+          stroke="#fff"
+          strokeWidth="3"
+        />
+      )}
+    </svg>
+  );
+}

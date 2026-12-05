@@ -1,0 +1,566 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  ArrowUpDown, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Clock, House, Info, LocateFixed, MapPin,
+  Search, SlidersHorizontal, TriangleAlert, X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import SlopeBar, { SlopeChip } from "@/components/slope-bar";
+import RouteMap from "@/components/find/route-map";
+import Onboarding from "@/components/onboarding";
+import { ApiError, searchPlaces, searchRoutes } from "@/lib/api";
+import { DEFAULT_ORIGIN } from "@/lib/mock";
+import { placeFromParams } from "@/lib/route-link";
+import { SLOPE_LEVELS } from "@/lib/slope";
+import {
+  addRecentRoute, isPlaceSaved, savePlace, saveRoute, useHydrated, useStore,
+} from "@/lib/store";
+import { cn, formatDateTime, formatDistance } from "@/lib/utils";
+
+export default function FindPage() {
+  const params = useSearchParams();
+  const hydrated = useHydrated();
+  const onboarded = useStore((s) => s.onboarded);
+  const storedCondition = useStore((s) => s.condition);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [origin, setOrigin] = useState(DEFAULT_ORIGIN);
+  const [destination, setDestination] = useState(null);
+  const [condition, setCondition] = useState(storedCondition);
+  const [state, setState] = useState({ status: "idle" }); // idle | loading | done | error
+  const [selectedId, setSelectedId] = useState(null);
+  const [notice, setNotice] = useState("");
+
+  // 저장해 둔 이동 조건으로 시작한다 (브라우저에서 저장 데이터를 읽은 뒤, 그리고 마이페이지·온보딩에서 바뀌었을 때)
+  useEffect(() => {
+    if (hydrated) setCondition(storedCondition);
+  }, [hydrated, storedCondition]);
+
+  // 저장 화면에서 "길 찾기"로 넘어온 경우 (?to=…&from=…)
+  useEffect(() => {
+    const to = placeFromParams(params, "to");
+    const from = placeFromParams(params, "from");
+    if (from) setOrigin(from);
+    if (to) setDestination(to);
+  }, [params]);
+
+  // 조건을 빠르게 여러 번 바꾸면 늦게 온 옛날 응답이 새 결과를 덮어쓰지 않게, 마지막 요청만 반영한다
+  const lastRequest = useRef(0);
+  const runSearch = useCallback(async (dest, cond, from) => {
+    const id = ++lastRequest.current;
+    setState({ status: "loading" });
+    try {
+      const data = await searchRoutes({ origin: from, destination: dest, condition: cond });
+      if (id !== lastRequest.current) return;
+      setState({ status: "done", data });
+      setSelectedId(data.routes[0]?.id ?? null);
+      addRecentRoute(from, dest);
+    } catch (e) {
+      if (id !== lastRequest.current) return;
+      setState({ status: "error", error: e instanceof ApiError ? e : new ApiError("UNKNOWN", "잠시 후 다시 시도해 주세요.") });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (destination && hydrated) runSearch(destination, condition, origin);
+  }, [destination, condition, origin, runSearch, hydrated]);
+
+  function locate() {
+    if (!navigator.geolocation) {
+      setNotice("이 기기에서는 위치를 확인할 수 없어요.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setOrigin({ name: "현재 위치", lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setNotice("");
+      },
+      () => setNotice("위치 권한이 꺼져 있어요. 휴대폰 설정에서 위치 권한을 켜면 현재 위치에서 출발해요."),
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }
+
+  const routes = state.status === "done" ? state.data.routes : [];
+  const selected = routes.find((r) => r.id === selectedId);
+
+  return (
+    <main className="relative flex flex-1 flex-col md:flex-row">
+      {/* 왼쪽 패널: 접었다 펼 수 있음 (휴대폰에서는 지도 아래로 쌓임) */}
+      <div
+        id="find-panel"
+        className={cn(
+          "order-2 bg-white transition-[width] duration-300 md:order-1 md:shrink-0 md:overflow-hidden md:border-r md:border-zinc-200",
+          panelOpen ? "md:w-[27.5rem]" : "md:w-0 md:border-r-0",
+        )}
+        inert={!panelOpen ? true : undefined}
+      >
+        <div className="flex flex-col gap-4 p-4 md:h-[calc(100dvh-3.5rem)] md:w-[27.5rem] md:overflow-y-auto md:p-6">
+          <h1 className="text-2xl font-bold tracking-tight">길 찾기</h1>
+
+          <div className="flex gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex h-12 items-center gap-2 rounded-lg border border-zinc-200 bg-white pl-3 shadow-xs">
+                <span className="size-2.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-[0.9375rem]">{origin.name}</span>
+                <Button variant="ghost" size="icon" onClick={locate} aria-label="현재 위치로 출발지 정하기">
+                  <LocateFixed size={20} aria-hidden="true" />
+                </Button>
+              </div>
+              <PlaceSearch value={destination} onSelect={setDestination} near={origin} />
+            </div>
+            <Button
+              variant="outline"
+              className="h-auto w-11 px-0"
+              aria-label="출발지와 도착지 바꾸기"
+              disabled={!destination}
+              onClick={() => {
+                const o = origin;
+                setOrigin(destination);
+                setDestination(o);
+              }}
+            >
+              <ArrowUpDown size={20} aria-hidden="true" />
+            </Button>
+          </div>
+
+          {notice && (
+            <p role="status" className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700">
+              <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+              {notice}
+            </p>
+          )}
+
+          <ConditionChips condition={condition} onChange={setCondition} />
+
+          {state.status === "idle" && (
+            <IdleContent
+              onPick={setDestination}
+              onPickRoute={(r) => {
+                setOrigin(r.origin.name === "현재 위치" ? origin : r.origin);
+                setDestination(r.destination);
+              }}
+            />
+          )}
+          {state.status === "loading" && <LoadingCards />}
+          {state.status === "error" && (
+            <ErrorState error={state.error} onRetry={() => runSearch(destination, condition, origin)} />
+          )}
+          {state.status === "done" && (
+            <Results
+              data={state.data}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              condition={condition}
+              onRelax={() => setCondition((c) => ({ ...c, maxSlopeLevel: Math.min(5, c.maxSlopeLevel + 1) }))}
+            />
+          )}
+          {selected && <RouteSteps route={selected} origin={origin} destination={destination} />}
+        </div>
+      </div>
+
+      {/* 첫 실행: 이동 조건 정하기 3단계 */}
+      {hydrated && !onboarded && (
+        <div role="dialog" aria-modal="true" aria-label="이동 조건 정하기" className="fixed inset-0 z-50 overflow-y-auto bg-white">
+          <Onboarding />
+        </div>
+      )}
+
+      {/* 지도 */}
+      <section aria-label="지도" className="relative order-1 h-[42dvh] min-w-0 shrink-0 overflow-hidden md:order-2 md:h-auto md:flex-1">
+        <RouteMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
+        <SlopeLegend />
+        <button
+          type="button"
+          onClick={() => setPanelOpen((v) => !v)}
+          aria-controls="find-panel"
+          aria-expanded={panelOpen}
+          aria-label={panelOpen ? "왼쪽 패널 접기" : "왼쪽 패널 펼치기"}
+          className="absolute left-0 top-1/2 z-10 hidden h-16 w-7 -translate-y-1/2 items-center justify-center rounded-r-xl border border-l-0 border-zinc-200 bg-white text-brand-ink shadow-md md:flex"
+        >
+          {panelOpen ? <ChevronLeft size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
+        </button>
+      </section>
+    </main>
+  );
+}
+
+/** 도착지 검색: 입력하면 아래로 결과 목록이 열린다 (키보드 위·아래·Enter 가능) */
+function PlaceSearch({ value, onSelect, near }) {
+  const [query, setQuery] = useState("");
+  const [items, setItems] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [status, setStatus] = useState("idle");
+  const timer = useRef(null);
+
+  useEffect(() => {
+    if (value) setQuery(value.name);
+  }, [value]);
+
+  function onChange(e) {
+    const q = e.target.value;
+    setQuery(q);
+    setOpen(true);
+    setActive(-1);
+    clearTimeout(timer.current);
+    if (!q.trim()) {
+      setItems([]);
+      setStatus("idle");
+      return;
+    }
+    setStatus("loading");
+    timer.current = setTimeout(async () => {
+      try {
+        const result = await searchPlaces(q, near);
+        setItems(result);
+        setStatus(result.length ? "done" : "empty");
+      } catch (err) {
+        setItems([]);
+        setStatus(err.code === "NETWORK" ? "network" : "error");
+      }
+    }, 300);
+  }
+
+  function choose(item) {
+    onSelect(item);
+    setQuery(item.name);
+    setOpen(false);
+  }
+
+  function onKeyDown(e) {
+    if (!open || !items.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((i) => (i + 1) % items.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => (i <= 0 ? items.length - 1 : i - 1));
+    } else if (e.key === "Enter" && active >= 0) {
+      e.preventDefault();
+      choose(items[active]);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div className="relative">
+      <div className="flex h-12 items-center gap-2 rounded-lg border border-zinc-200 bg-white pl-3 pr-1 shadow-xs focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/30">
+        <Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />
+        <input
+          role="combobox"
+          aria-expanded={open && status !== "idle"}
+          aria-controls="place-results"
+          aria-activedescendant={active >= 0 ? `place-${active}` : undefined}
+          aria-label="도착지 검색"
+          placeholder="도착지를 검색하세요"
+          value={query}
+          onChange={onChange}
+          onKeyDown={onKeyDown}
+          onFocus={() => query && setOpen(true)}
+          className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-zinc-400 focus-visible:outline-none"
+        />
+        {query && (
+          <Button variant="ghost" size="icon" aria-label="검색어 지우기" onClick={() => { setQuery(""); setItems([]); setStatus("idle"); }}>
+            <X size={18} aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+      {open && status !== "idle" && (
+        <div className="absolute inset-x-0 top-[calc(100%+6px)] z-20 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg">
+          {status === "loading" && <p className="p-4 text-sm text-zinc-500">찾는 중…</p>}
+          {status === "empty" && (
+            <p className="p-4 text-sm text-zinc-600">
+              검색 결과가 없어요. 지금은 <b>경기도 안양시</b> 안의 장소만 찾을 수 있어요.
+            </p>
+          )}
+          {status === "network" && <p className="p-4 text-sm text-zinc-600">서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
+          {status === "error" && <p className="p-4 text-sm text-zinc-600">검색하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
+          {status === "done" && (
+            <ul id="place-results" role="listbox" aria-label="검색 결과" className="max-h-80 overflow-y-auto py-1">
+              {items.map((p, i) => (
+                <li
+                  key={p.id}
+                  id={`place-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => choose(p)}
+                  className={cn("flex cursor-pointer flex-col px-4 py-2.5", i === active ? "bg-brand-soft" : "hover:bg-zinc-50")}
+                >
+                  <span className="text-[0.9375rem] font-semibold">{p.name}</span>
+                  <span className="text-[0.8125rem] text-zinc-500">
+                    {[p.category, p.roadAddress || p.address, p.distanceM != null && formatDistance(p.distanceM)].filter(Boolean).join(" · ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ConditionChips({ condition, onChange }) {
+  const toggle = (key) => onChange({ ...condition, [key]: !condition[key] });
+  const chip = "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors";
+  const on = "border-brand bg-brand-soft text-brand-ink";
+  const off = "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50";
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="flex items-center gap-1.5 text-sm font-semibold text-zinc-700">
+        <SlidersHorizontal size={16} aria-hidden="true" />
+        이동 조건
+      </span>
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+        <label className={cn(chip, on, "pr-2")}>
+          <span className="sr-only">최대 경사 단계</span>
+          <select
+            value={condition.maxSlopeLevel}
+            onChange={(e) => onChange({ ...condition, maxSlopeLevel: Number(e.target.value) })}
+            className="cursor-pointer bg-transparent outline-none"
+          >
+            {SLOPE_LEVELS.map((s) => (
+              <option key={s.level} value={s.level}>경사 {s.level}단계({s.name})까지</option>
+            ))}
+          </select>
+        </label>
+        {[
+          ["avoidStairs", "계단 피함"],
+          ["avoidCurb", "단차 피함"],
+          ["preferElevator", "엘리베이터 우선"],
+        ].map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={condition[key]} onClick={() => toggle(key)} className={cn(chip, condition[key] ? on : off)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 검색 전 화면: 저장한 장소 바로가기 + 최근 경로 (이 기기에 저장된 값) */
+function IdleContent({ onPick, onPickRoute }) {
+  const savedPlaces = useStore((s) => s.savedPlaces);
+  const recentRoutes = useStore((s) => s.recentRoutes);
+  const homeLike = (alias) => /집/.test(alias);
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <span className="flex items-center text-sm font-semibold text-zinc-700">
+          저장한 장소
+          {savedPlaces.length > 4 && (
+            <Link href="/saved" className="ml-auto text-[0.8125rem] font-medium text-brand-ink underline-offset-2 hover:underline">
+              전체 보기
+            </Link>
+          )}
+        </span>
+        {savedPlaces.length ? (
+          <div className="flex flex-wrap gap-2">
+            {savedPlaces.slice(0, 4).map((p) => {
+              const Icon = homeLike(p.alias) ? House : MapPin;
+              return (
+                <Button key={p.id} variant="outline" size="sm" onClick={() => onPick(p)}>
+                  <Icon size={16} aria-hidden="true" />
+                  {p.alias}
+                </Button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-[0.8125rem] text-zinc-500">
+            자주 가는 곳을 저장하면 여기서 바로 길을 찾을 수 있어요. 경로를 찾은 뒤 <b>도착지 저장</b>을 눌러 보세요.
+          </p>
+        )}
+      </div>
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-semibold text-zinc-700">최근 경로</span>
+        {recentRoutes.length ? (
+          recentRoutes.slice(0, 3).map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => onPickRoute(r)}
+              className="flex min-h-12 items-center gap-3 rounded-lg px-2 text-left hover:bg-zinc-50"
+            >
+              <Clock size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-[0.9375rem] font-medium">{r.origin.name} → {r.destination.name}</span>
+                <span className="text-[0.8125rem] text-zinc-500">{formatDateTime(r.searchedAt)}</span>
+              </span>
+            </button>
+          ))
+        ) : (
+          <p className="text-[0.8125rem] text-zinc-500">아직 찾아본 경로가 없어요.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LoadingCards() {
+  return (
+    <div className="flex flex-col gap-3" role="status" aria-label="경로를 찾는 중">
+      {[0, 1].map((i) => (
+        <div key={i} className="flex animate-pulse flex-col gap-3 rounded-xl border border-zinc-200 p-4">
+          <div className="h-4 w-28 rounded bg-zinc-200" />
+          <div className="h-7 w-20 rounded bg-zinc-200" />
+          <div className="h-2.5 rounded-full bg-zinc-200" />
+        </div>
+      ))}
+      <p className="text-sm text-zinc-500">경사와 계단을 확인하면서 길을 찾고 있어요…</p>
+    </div>
+  );
+}
+
+function ErrorState({ error, onRetry }) {
+  if (error.code === "OUT_OF_SERVICE_AREA") {
+    return (
+      <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-5">
+        <MapPin size={24} className="text-brand-ink" aria-hidden="true" />
+        <h2 className="text-lg font-bold">아직 이 지역은 안내하지 못해요</h2>
+        <p className="text-[0.9375rem] text-zinc-600">지금은 <b>경기도 안양시</b> 안에서만 길을 찾을 수 있어요. 지원 지역은 차례로 늘려 갈게요.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-5" role="alert">
+      <h2 className="text-lg font-bold">길을 찾지 못했어요</h2>
+      <p className="text-[0.9375rem] text-zinc-600">{error.message}</p>
+      <Button variant="outline" onClick={onRetry} className="self-start">다시 시도</Button>
+    </div>
+  );
+}
+
+function Results({ data, selectedId, onSelect, condition, onRelax }) {
+  return (
+    <div className="flex flex-col gap-3">
+      {data.noMatchingRoute && (
+        <div className="flex flex-col gap-3 rounded-xl border border-[#f3d3a8] bg-[#fff8ef] p-4" role="status">
+          <div className="flex gap-2">
+            <TriangleAlert size={20} className="mt-0.5 shrink-0 text-[#9a5a10]" aria-hidden="true" />
+            <div>
+              <h2 className="font-bold">조건에 맞는 길이 없어요</h2>
+              <p className="text-sm text-zinc-700">
+                경사 {condition.maxSlopeLevel}단계 이하로만 가는 길을 찾지 못했어요. 아래 길은 조건을 넘는 구간이 있어요.
+              </p>
+            </div>
+          </div>
+          {condition.maxSlopeLevel < 5 && (
+            <Button variant="outline" size="sm" onClick={onRelax} className="self-start">
+              경사 {condition.maxSlopeLevel + 1}단계까지 허용해서 다시 찾기
+            </Button>
+          )}
+        </div>
+      )}
+      <h2 className="text-sm font-semibold text-zinc-700">추천 경로 {data.routes.length}개</h2>
+      {data.routes.map((r) => {
+        const selected = r.id === selectedId;
+        return (
+          <button
+            key={r.id}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onSelect(r.id)}
+            className={cn(
+              "flex flex-col gap-2.5 rounded-xl border p-4 text-left transition-colors",
+              selected ? "border-2 border-brand bg-brand-soft/60" : "border-zinc-200 bg-white hover:bg-zinc-50",
+            )}
+          >
+            <span className="flex items-center gap-2">
+              {r.recommended && <Badge variant="brand">추천</Badge>}
+              <span className="font-semibold">{r.label}</span>
+            </span>
+            <span className="flex items-baseline gap-2">
+              <span className="text-2xl font-bold tracking-tight">{r.durationMin}분</span>
+              <span className="text-sm text-zinc-500">{formatDistance(r.distanceM)}</span>
+              <span className="ml-auto"><SlopeChip level={r.maxSlopeLevel} /></span>
+            </span>
+            <SlopeBar sections={r.sections} />
+            <span className="flex flex-wrap gap-1.5">
+              <Badge>최대 경사 {r.maxSlopeLevel}단계</Badge>
+              <Badge>{r.stairsCount ? `계단 ${r.stairsCount}곳` : "계단 없음"}</Badge>
+            </span>
+            {r.warnings.map((w) => (
+              <span key={w} className="flex items-center gap-1.5 text-sm font-semibold text-[#a3302a]">
+                <TriangleAlert size={16} aria-hidden="true" />
+                {w}
+              </span>
+            ))}
+          </button>
+        );
+      })}
+      <p className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-[0.8125rem] text-zinc-600">
+        <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <span>
+          경사는 고도 데이터로 추정한 값이라 실제와 조금 다를 수 있어요. 다르면{" "}
+          <Link href="/my#report" className="font-semibold text-brand-ink underline underline-offset-2">제보해 주세요</Link>.
+        </span>
+      </p>
+    </div>
+  );
+}
+
+function RouteSteps({ route, origin, destination }) {
+  const savedPlaces = useStore((s) => s.savedPlaces);
+  const [savedRouteId, setSavedRouteId] = useState(null);
+  const placeSaved = isPlaceSaved(savedPlaces, destination);
+  const routeSaved = savedRouteId === `${route.id}:${destination?.lat},${destination?.lng}`;
+  return (
+    <section aria-label="구간 안내" className="flex flex-col gap-2 border-t border-zinc-200 pt-4">
+      <h2 className="font-bold">구간 안내</h2>
+      <ol className="flex flex-col">
+        {route.steps.map((s, i) => (
+          <li key={i} className="flex items-start gap-3 border-b border-zinc-100 py-2.5 last:border-0">
+            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-bold text-zinc-700">{i + 1}</span>
+            <span className="flex-1 text-[0.9375rem]">{s.description}</span>
+            <span className="text-[0.8125rem] text-zinc-500">{formatDistance(s.distanceM)}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="flex gap-2">
+        <Button
+          variant="primary"
+          size="lg"
+          className="flex-1"
+          disabled={routeSaved}
+          onClick={() => {
+            saveRoute({ origin, destination, route });
+            setSavedRouteId(`${route.id}:${destination.lat},${destination.lng}`);
+          }}
+        >
+          {routeSaved ? <BookmarkCheck size={20} aria-hidden="true" /> : <Bookmark size={20} aria-hidden="true" />}
+          {routeSaved ? "경로를 저장했어요" : "이 경로 저장"}
+        </Button>
+        <Button variant="outline" size="lg" disabled={placeSaved} onClick={() => savePlace(destination)}>
+          {placeSaved ? "저장한 장소" : "도착지 저장"}
+        </Button>
+      </div>
+      <p className="text-[0.8125rem] text-zinc-500" role="status">
+        {routeSaved ? (
+          <>저장한 경로는 <Link href="/saved?tab=routes" className="font-semibold text-brand-ink underline underline-offset-2">저장</Link> 메뉴에서 볼 수 있어요.</>
+        ) : (
+          "지금은 이 기기에만 저장돼요. 로그인 기능이 생기면 계정으로 옮길 수 있어요."
+        )}
+      </p>
+    </section>
+  );
+}
+
+function SlopeLegend() {
+  return (
+    <div className="absolute right-3 top-3 z-10 flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white/95 p-2 shadow-sm">
+      <span className="px-1 text-xs font-semibold text-zinc-600">경사</span>
+      {SLOPE_LEVELS.map((s) => (
+        <span key={s.level} className="flex items-center gap-1.5 px-1 text-xs text-zinc-700">
+          <span className="flex size-5 items-center justify-center rounded text-[0.6875rem] font-bold" style={{ background: s.color, color: s.text }}>{s.level}</span>
+          <span className="hidden sm:inline">{s.name}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
