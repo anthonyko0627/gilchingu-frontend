@@ -3,6 +3,17 @@
 경사와 계단을 피해서, 내 조건에 맞는 길을 찾아주는 서비스의 웹 화면이에요. MVP 지원 지역은 경기도 안양시예요.
 
 - 백엔드 저장소: [gilchingu-backend](https://github.com/anthonyko0627/gilchingu-backend)
+- 운영 주소: **https://gilchingu.vercel.app** (Vercel) → 백엔드 https://gilchingu.duckdns.org (Oracle Cloud 무료 서버)
+
+### Vercel 환경 변수
+| 이름 | 값 |
+|---|---|
+| `NEXT_PUBLIC_API_BASE_URL` | `https://gilchingu.duckdns.org` (끝에 `/` 없이) |
+| `NEXT_PUBLIC_USE_MOCK` | `false` |
+| `NEXT_PUBLIC_KAKAO_MAP_KEY` | 카카오 JavaScript 키 (카카오 콘솔 Web 플랫폼에 `https://gilchingu.vercel.app` 등록) |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | 백엔드 `GOOGLE_CLIENT_ID` 와 같은 값 |
+
+`NEXT_PUBLIC_*` 은 빌드할 때 들어가므로 바꾼 뒤 **Redeploy** 해야 반영돼요.
 
 | 항목 | 사용하는 것 |
 |---|---|
@@ -61,7 +72,16 @@ npm run build                # 배포용 빌드 확인
 
 ## 남은 일
 
-- [ ] 카카오 JavaScript 키로 실제 지도 확인
-- [ ] `NEXT_PUBLIC_USE_MOCK=false`로 실제 DB(TiDB) 백엔드에 붙여 처음부터 끝까지 확인 (메모리 DB로는 확인함)
-- [ ] Google Client ID 넣고 실제 Google 로그인 확인 (화면·흐름은 완료)
-- [ ] 백엔드에 카카오·T맵 키 넣고 실제 장소 검색·경로 검색 확인
+**끝난 것 (2026-12-07)**
+- [x] 카카오 JavaScript 키로 실제 지도 (localhost·운영 주소)
+- [x] Vercel 배포, 운영 백엔드(TiDB) 연결
+- [x] 운영 사이트에서 실제 장소 검색·경로 검색
+- [x] Google 동의 화면 프로덕션 게시, 승인된 원본에 운영 주소
+
+**남은 일**
+- [ ] 운영 사이트에서 실제 Google 로그인 → 가입 → 저장·제보 → 관리자 메뉴까지 확인
+- [ ] Google 승인된 원본의 로컬 주소를 `http://localhost:3000` 으로 고치기 (지금 `https://`)
+- [ ] 출발지·도착지가 거의 같을 때 "너무 가까워요" 안내
+- [ ] 정식 개인정보처리방침 페이지 (`/terms/privacy` 는 가입 동의 문구)
+- [ ] 모바일 화면 점검
+- [ ] 나중에: 자체 도메인
