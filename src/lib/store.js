@@ -21,6 +21,10 @@ const INITIAL = {
   savedRoutes: [],
   recentRoutes: [],
   reports: [],
+  termsAcceptedAt: null, // 첫 로그인 약관 동의 시각
+  // 로그인한 계정 { name, email, role: MEMBER | ADMIN, accessToken, expiresAt, demo }.
+  // demo=true 는 로그인 API 없이 화면을 확인하는 예시 계정 (accessToken 없음)
+  session: null,
 };
 
 let state = INITIAL;
@@ -46,11 +50,13 @@ function load() {
   }
 }
 
+/** 저장에 성공하면 true. 저장 공간이 막혀 있거나 꽉 차도 화면은 계속 동작한다. */
 function persist() {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(state));
+    return true;
   } catch {
-    // 저장 공간이 막혀 있어도 화면은 계속 동작한다
+    return false;
   }
 }
 
@@ -112,6 +118,11 @@ export function saveCondition(condition) {
 
 export function updateSettings(patch) {
   set((s) => ({ settings: { ...s.settings, ...patch } }));
+}
+
+/** 첫 로그인 약관 동의. 선택 약관(알림)은 알림 설정에 그대로 반영한다. */
+export function acceptTerms({ notify }) {
+  set((s) => ({ termsAcceptedAt: new Date().toISOString(), settings: { ...s.settings, notify } }));
 }
 
 // ---------- 저장 장소 ----------
@@ -202,11 +213,70 @@ export function clearRecentRoutes() {
 
 // ---------- 제보 ----------
 
-export function addReport({ type, placeName, lat, lng, content }) {
+/**
+ * 제보 접수. photo 는 줄인 사진(data URL). 이 기기 저장 공간이 모자라면 사진만 빼고 저장한다.
+ * 반환: { photoSaved } — 사진을 같이 저장했는지
+ */
+export function addReport({ type, placeName, lat, lng, content, photo }) {
+  const report = {
+    id: newId(), type, placeName, lat, lng, content: content.slice(0, 500), photo: photo || null,
+    status: "RECEIVED", createdAt: new Date().toISOString(),
+  };
+  set((s) => ({ reports: [report, ...s.reports] }));
+  if (photo && !persist()) {
+    set((s) => ({ reports: s.reports.map((r) => (r.id === report.id ? { ...r, photo: null } : r)) }));
+    return { photoSaved: false };
+  }
+  return { photoSaved: !!photo };
+}
+
+/**
+ * 관리자: 제보 처리 상태 바꾸기 (RECEIVED → CHECKING → APPLIED / REJECTED).
+ * adminMemo 는 제보자에게 보이는 처리 메모 (report.admin_memo). undefined 면 그대로 둔다.
+ */
+export function updateReportStatus(id, status, adminMemo) {
   set((s) => ({
-    reports: [
-      { id: newId(), type, placeName, lat, lng, content: content.slice(0, 500), status: "RECEIVED", createdAt: new Date().toISOString() },
-      ...s.reports,
-    ],
+    reports: s.reports.map((r) =>
+      r.id === id
+        ? { ...r, status, adminMemo: adminMemo === undefined ? r.adminMemo : adminMemo || null, handledAt: new Date().toISOString() }
+        : r,
+    ),
   }));
+}
+
+// ---------- 로그인 ----------
+
+/** 로그인 완료 */
+export function signIn(session) {
+  set(() => ({ session }));
+}
+
+/** 서버 로그인 응답(AuthResponse) → 세션 */
+export function signInWithAuth({ accessToken, expiresIn, member }) {
+  signIn({
+    name: member.name,
+    email: member.email,
+    role: member.role,
+    accessToken,
+    expiresAt: expiresIn ? Date.now() + expiresIn * 1000 : null,
+  });
+}
+
+/** API 요청에 붙일 토큰. 만료됐으면 null */
+export function getAccessToken() {
+  load();
+  const s = state.session;
+  if (!s?.accessToken) return null;
+  if (s.expiresAt && s.expiresAt < Date.now()) return null;
+  return s.accessToken;
+}
+
+/** 로그아웃: 계정 연결만 끊는다. 이 기기에 저장한 장소·경로·설정은 남긴다. */
+export function signOut() {
+  set(() => ({ session: null }));
+}
+
+/** 회원 탈퇴: 계정과 이 기기의 저장 데이터를 모두 지운다. 글자 크기만 남긴다 (화면이 갑자기 작아지지 않게). */
+export function deleteAccount() {
+  set((s) => ({ ...INITIAL, settings: { ...INITIAL.settings, fontSize: s.settings.fontSize } }));
 }

@@ -28,3 +28,23 @@ export const REPORT_STATUS = {
 };
 
 export const SOURCE_LABEL = { PUBLIC_DATA: "공공데이터", REPORT: "제보" };
+
+/** 표처럼 좁은 곳에 쓰는 짧은 제보 종류 이름 */
+export const REPORT_TYPE_SHORT = {
+  STEEP: "급경사",
+  STAIRS: "계단",
+  CURB: "단차",
+  ELEVATOR_BROKEN: "엘리베이터 고장",
+  CONSTRUCTION: "공사",
+  ETC: "기타",
+};
+
+/** 제보 종류 → 등록할 이동장벽 종류 기본값 */
+export const REPORT_TO_BARRIER = {
+  STEEP: "ETC",
+  STAIRS: "STAIRS",
+  CURB: "CURB",
+  ELEVATOR_BROKEN: "ELEVATOR",
+  CONSTRUCTION: "CONSTRUCTION",
+  ETC: "ETC",
+};

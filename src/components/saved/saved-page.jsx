@@ -44,7 +44,7 @@ export default function SavedPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 py-6 md:px-8 md:py-10">
+    <main className="mx-auto flex w-full max-w-[75rem] flex-1 flex-col gap-5 px-4 py-6 md:px-8 md:py-10">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold tracking-tight">저장</h1>
         <p className="text-[0.9375rem] text-zinc-600">자주 가는 장소와 경로를 모아 두고 바로 길을 찾아요.</p>

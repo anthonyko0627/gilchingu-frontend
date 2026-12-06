@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CircleCheck, CircleX, Info, Megaphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/field";
+import BarrierMap, { BarrierLegend } from "@/components/info/barrier-map";
 import { getBarriers, getSlopeLevels } from "@/lib/api";
 import { BARRIER_TYPES, SOURCE_LABEL } from "@/lib/barrier";
 import { SLOPE_LEVELS } from "@/lib/slope";
@@ -17,24 +19,48 @@ export default function InfoPage() {
   const [levels, setLevels] = useState(SLOPE_LEVELS);
   const [barriers, setBarriers] = useState(null);
   const [filter, setFilter] = useState("ALL");
+  const [selectedId, setSelectedId] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const myLevel = useStore((s) => s.condition.maxSlopeLevel);
   const onboarded = useStore((s) => s.onboarded);
 
   useEffect(() => {
     let alive = true;
     getSlopeLevels().then((v) => alive && setLevels(v));
-    getBarriers()
-      .then((v) => alive && setBarriers(v))
-      .catch(() => alive && setBarriers([]));
     return () => {
       alive = false;
     };
   }, []);
 
+  useEffect(() => {
+    let alive = true;
+    getBarriers()
+      .then((v) => {
+        if (!alive) return;
+        setBarriers(v);
+        setLoadError("");
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setBarriers([]);
+        setLoadError(e?.code === "OFFLINE" ? "인터넷이 끊겨 있어요. 연결되면 다시 시도해 주세요." : "이동장벽 정보를 불러오지 못했어요.");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [attempt]);
+
   const shown = (barriers || []).filter((b) => filter === "ALL" || b.type === filter);
 
+  // 지도에서 표시를 누르면 목록의 그 항목으로 스크롤한다
+  const selectFromMap = useCallback((id) => {
+    setSelectedId(id);
+    document.getElementById(`barrier-${id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, []);
+
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
+    <main className="mx-auto flex w-full max-w-[75rem] flex-1 flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold tracking-tight">경사·장벽 정보</h1>
         <p className="text-[0.9375rem] text-zinc-600">길친구가 경로를 고를 때 쓰는 경사 기준과, 안양시의 계단·단차·엘리베이터 정보예요.</p>
@@ -88,7 +114,7 @@ export default function InfoPage() {
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="barrier-title" className="text-lg font-bold">이동장벽</h2>
             <Link
-              href="/my#report"
+              href="/my/report"
               className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 px-3 text-sm font-semibold hover:bg-zinc-50"
             >
               <Megaphone size={16} aria-hidden="true" />
@@ -101,7 +127,7 @@ export default function InfoPage() {
                 key={f.key}
                 type="button"
                 aria-pressed={filter === f.key}
-                onClick={() => setFilter(f.key)}
+                onClick={() => { setFilter(f.key); setSelectedId(null); }}
                 className={cn(
                   "inline-flex h-10 shrink-0 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors",
                   filter === f.key ? "border-brand bg-brand-soft text-brand-ink" : "border-zinc-200 text-zinc-600 hover:bg-zinc-50",
@@ -112,9 +138,23 @@ export default function InfoPage() {
             ))}
           </div>
 
+          <div className="flex flex-col gap-2">
+            <div className="relative aspect-[20/9] overflow-hidden rounded-xl border border-zinc-200 bg-[#ebe8f1]">
+              {barriers !== null && shown.length > 0 && (
+                <BarrierMap barriers={shown} selectedId={selectedId} onSelect={selectFromMap} />
+              )}
+            </div>
+            <BarrierLegend />
+          </div>
+
           {barriers === null ? (
             <div className="flex flex-col gap-2" role="status" aria-label="불러오는 중">
               {[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-zinc-100" />)}
+            </div>
+          ) : loadError ? (
+            <div role="alert" className="flex flex-col items-center gap-3 py-6 text-center">
+              <p className="text-[0.9375rem] text-zinc-600">{loadError}</p>
+              <Button variant="outline" onClick={() => { setBarriers(null); setAttempt((n) => n + 1); }}>다시 시도</Button>
             </div>
           ) : shown.length === 0 ? (
             <p className="py-6 text-center text-[0.9375rem] text-zinc-500">이 종류의 정보가 아직 없어요.</p>
@@ -123,27 +163,39 @@ export default function InfoPage() {
               {shown.map((b) => {
                 const t = BARRIER_TYPES[b.type] || BARRIER_TYPES.ETC;
                 return (
-                  <li key={b.id} className="flex gap-3 py-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700">
-                      <t.icon size={20} aria-hidden="true" />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="font-semibold">{b.placeName}</span>
-                      <span className="text-[0.875rem] text-zinc-600">{b.detail}</span>
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <AvailabilityBadge barrier={b} />
-                        <span className="text-[0.8125rem] text-zinc-500">
-                          {SOURCE_LABEL[b.source]} · {formatDate(b.updatedAt)} 기준
+                  <li key={b.id} id={`barrier-${b.id}`} className="scroll-mt-20">
+                    <button
+                      type="button"
+                      aria-pressed={selectedId === b.id}
+                      onClick={() => setSelectedId(selectedId === b.id ? null : b.id)}
+                      className={cn(
+                        "-mx-2 flex w-[calc(100%+1rem)] gap-3 rounded-xl px-2 py-3 text-left transition-colors",
+                        selectedId === b.id ? "bg-brand-soft/70" : "hover:bg-zinc-50",
+                      )}
+                    >
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700">
+                        <t.icon size={20} aria-hidden="true" />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="font-semibold">{b.placeName}</span>
+                        <span className="text-[0.875rem] text-zinc-600">{b.detail}</span>
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <AvailabilityBadge barrier={b} />
+                          <span className="text-[0.8125rem] text-zinc-500">
+                            {SOURCE_LABEL[b.source]} · {formatDate(b.updatedAt)} 기준
+                          </span>
                         </span>
                       </span>
-                    </span>
+                    </button>
                   </li>
                 );
               })}
             </ul>
           )}
           <p className="text-[0.8125rem] text-zinc-500">
-            지금은 예시 데이터예요. 공공데이터와 제보가 쌓이면 실제 정보로 바뀌어요.
+            {process.env.NEXT_PUBLIC_USE_MOCK === "true"
+              ? "지금은 예시 데이터예요. 공공데이터와 제보가 쌓이면 실제 정보로 바뀌어요."
+              : "공공데이터와 확인된 제보를 모은 정보예요. 현장과 다르면 제보해 주세요."}
           </p>
         </Card>
       </div>
