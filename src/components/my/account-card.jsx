@@ -52,7 +52,7 @@ export default function AccountCard() {
       <span className="flex min-w-48 flex-1 flex-col">
         <h2 id="account-title" className="text-lg font-bold">로그인하지 않았어요</h2>
         <span className="text-[0.875rem] text-zinc-500">
-          {mobilityText ? `${mobilityText} · ` : ""}저장한 장소·경로·설정은 이 기기에 남아 있어요
+          {mobilityText ? `${mobilityText} · ` : ""}로그인하면 저장한 장소·경로·설정을 다른 기기에서도 볼 수 있어요
         </span>
       </span>
       <Link

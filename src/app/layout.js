@@ -6,6 +6,7 @@ import MobileTabBar from "@/components/mobile-tab-bar";
 import SiteFooter from "@/components/site-footer";
 import AppEffects from "@/components/app-effects";
 import NetworkBanner from "@/components/network-banner";
+import SyncNotice from "@/components/common/sync-notice";
 
 export const metadata = {
   title: "길친구 · 교통약자 맞춤형 경로 안내",
@@ -44,6 +45,7 @@ export default function RootLayout({ children }) {
           <SiteFooter />
         </div>
         <MobileTabBar />
+        <SyncNotice />
       </body>
     </html>
   );

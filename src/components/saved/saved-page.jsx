@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState, Field, inputClass } from "@/components/ui/field";
 import SlopeBar, { SlopeChip } from "@/components/slope-bar";
 import { findHref } from "@/lib/route-link";
+import StorageNote from "@/components/common/storage-note";
 import {
   clearRecentRoutes, deletePlace, deleteRecentRoute, deleteRoute, renamePlace, renameRoute, useHydrated, useStore,
 } from "@/lib/store";
@@ -86,7 +87,7 @@ export default function SavedPage() {
           <RecentList items={recentRoutes} onClear={() => setDialog({ kind: "clear" })} />
         )}
         {hydrated && (
-          <p className="text-[0.8125rem] text-zinc-500">지금은 이 기기에만 저장돼요. 로그인 기능이 생기면 계정으로 옮길 수 있어요.</p>
+          <StorageNote />
         )}
       </div>
 

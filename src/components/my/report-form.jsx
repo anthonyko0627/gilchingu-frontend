@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { Camera, ImagePlus, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,9 @@ import { searchPlaces } from "@/lib/api";
 import { isOffline } from "@/lib/network";
 import { REPORT_STATUS, REPORT_TYPES } from "@/lib/barrier";
 import { DEFAULT_ORIGIN } from "@/lib/mock";
-import { addReport, useHydrated, useStore } from "@/lib/store";
+import { addReport, isServerMode, useHydrated, useStore } from "@/lib/store";
+import { USE_MOCK } from "@/lib/auth";
+import ReportPhoto from "@/components/common/report-photo";
 import { shrinkImage } from "@/lib/image";
 import { cn, formatDateTime } from "@/lib/utils";
 
@@ -18,7 +21,8 @@ const PHOTO_MAX_MB = 10;
 
 /**
  * 불편 구간 제보 (report 테이블: 종류, 위치, 내용, 사진).
- * 서버에 제보 API가 생기기 전까지는 이 기기에 접수 기록만 남긴다.
+ * 로그인했으면 서버로 보내고(POST /api/reports), 가짜 데이터 모드에서 로그인 전이면 이 기기에만 남긴다.
+ * 실제 서버 모드에서는 제보에 로그인이 필요하다 (백엔드가 로그인한 사람의 제보만 받음).
  */
 export default function ReportForm() {
   const hydrated = useHydrated();
@@ -29,17 +33,35 @@ export default function ReportForm() {
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState(null); // 줄인 사진 data URL
   const [done, setDone] = useState("");
+  const [sending, setSending] = useState(false);
+  const session = useStore((s) => s.session);
+  // 실제 서버 모드인데 로그인(토큰)이 없으면 제보를 보낼 수 없다
+  const needLogin = hydrated && !USE_MOCK && !(session && isServerMode());
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
+    if (needLogin) return setError("제보하려면 먼저 로그인해 주세요.");
     if (!type) return setError("어떤 불편인지 골라 주세요.");
     if (!place) return setError("어디인지 장소를 골라 주세요.");
     if (!content.trim()) return setError("내용을 적어 주세요.");
-    const { photoSaved } = addReport({ type, placeName: place.name, lat: place.lat, lng: place.lng, content: content.trim(), photo });
+    setSending(true);
+    setError("");
+    let result;
+    try {
+      result = await addReport({ type, placeName: place.name, lat: place.lat, lng: place.lng, content: content.trim(), photo });
+    } catch (err) {
+      setSending(false);
+      return setError(
+        err?.code === "OFFLINE" ? "인터넷이 끊겨 있어요. 연결되면 다시 보내 주세요." : err?.message || "제보를 보내지 못했어요. 잠시 후 다시 시도해 주세요.",
+      );
+    }
+    setSending(false);
     setDone(
-      photo && !photoSaved
+      photo && !result.photoSaved
         ? "제보를 접수했어요. 이 기기 저장 공간이 모자라 사진은 빼고 저장했어요."
-        : "제보를 접수했어요. 고마워요!",
+        : result.sent
+          ? "제보를 보냈어요. 처리 결과는 아래 목록에서 볼 수 있어요."
+          : "제보를 접수했어요. 고마워요!",
     );
     setType(null);
     setPlace(null);
@@ -50,6 +72,13 @@ export default function ReportForm() {
 
   return (
     <div className="flex flex-col gap-4">
+      {needLogin && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-brand-soft p-4 text-[0.9375rem] text-brand-ink">
+          <span className="font-semibold">제보는 로그인한 뒤에 보낼 수 있어요.</span>
+          <span className="text-[0.875rem]">처리 결과를 알려 드리기 위해서예요.</span>
+          <Link href="/login" className="font-bold underline underline-offset-2">로그인하기</Link>
+        </p>
+      )}
       <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-semibold text-zinc-700">어떤 불편인가요?</legend>
@@ -93,7 +122,7 @@ export default function ReportForm() {
 
         {error && <p role="alert" className="text-sm font-semibold text-[#a3302a]">{error}</p>}
         <div className="flex items-center gap-3">
-          <Button type="submit" size="lg">제보하기</Button>
+          <Button type="submit" size="lg" disabled={sending}>{sending ? "보내는 중…" : "제보하기"}</Button>
           <span role="status" className="text-sm font-semibold text-brand-ink">{done}</span>
         </div>
       </form>
@@ -114,7 +143,7 @@ export default function ReportForm() {
                     </span>
                     <span className="text-[0.8125rem] text-zinc-500">
                       {label} · {formatDateTime(r.createdAt)}
-                      {r.photo && <> · <span className="whitespace-nowrap"><Camera size={13} className="inline align-[-2px]" aria-hidden="true" /> 사진 1장</span></>}
+                      {(r.photo || r.hasPhoto) && <> · <span className="whitespace-nowrap"><Camera size={13} className="inline align-[-2px]" aria-hidden="true" /> 사진 1장</span></>}
                     </span>
                     <span className="line-clamp-2 text-[0.875rem] text-zinc-700">{r.content}</span>
                     {r.adminMemo && (
@@ -124,10 +153,7 @@ export default function ReportForm() {
                       </span>
                     )}
                   </span>
-                  {r.photo && (
-                    // eslint-disable-next-line @next/next/no-img-element -- 이 기기에 저장한 data URL 이라 next/image 를 쓰지 않는다
-                    <img src={r.photo} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
-                  )}
+                  <ReportPhoto report={r} className="size-16 shrink-0 rounded-lg object-cover" />
                 </li>
               );
             })}

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Logo from "@/components/logo";
-import GoogleButton from "@/components/auth/google-button";
-import { GOOGLE_LOGIN_URL } from "@/lib/auth";
+import LoginPanel from "@/components/auth/login-panel";
 
 export const metadata = { title: "로그인 · 길친구" };
 
@@ -18,11 +17,7 @@ export default function Page() {
             불편 구간을 제보할 수 있어요.
           </p>
         </div>
-        <div className="flex w-full flex-col gap-2">
-          {/* 로그인 주소는 lib/auth.js (환경 변수가 없으면 약관 동의 화면으로 가서 예시 계정으로 확인) */}
-          <GoogleButton href={GOOGLE_LOGIN_URL} className="w-full" />
-          <p className="text-[0.8125rem] text-zinc-500">처음 로그인하면 약관 동의 후 바로 시작해요.</p>
-        </div>
+        <LoginPanel />
         <Link href="/" className="text-[0.9375rem] font-semibold text-brand-ink underline-offset-4 hover:underline">
           로그인 없이 길 찾기
         </Link>

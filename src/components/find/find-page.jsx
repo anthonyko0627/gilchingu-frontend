@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import SlopeBar, { ReliabilityLegend, SlopeChip, isEstimated } from "@/components/slope-bar";
 import RouteMap from "@/components/find/route-map";
 import Onboarding from "@/components/onboarding";
+import StorageNote from "@/components/common/storage-note";
 import { ApiError, searchPlaces, searchRoutes } from "@/lib/api";
 import { DEFAULT_ORIGIN } from "@/lib/mock";
 import { placeFromParams } from "@/lib/route-link";
@@ -570,10 +571,9 @@ function RouteSteps({ route, origin, destination }) {
       <p className="text-[0.8125rem] text-zinc-500" role="status">
         {routeSaved ? (
           <>저장한 경로는 <Link href="/saved?tab=routes" className="font-semibold text-brand-ink underline underline-offset-2">저장</Link> 메뉴에서 볼 수 있어요.</>
-        ) : (
-          "지금은 이 기기에만 저장돼요. 로그인 기능이 생기면 계정으로 옮길 수 있어요."
-        )}
+        ) : null}
       </p>
+      {!routeSaved && <StorageNote />}
     </section>
   );
 }

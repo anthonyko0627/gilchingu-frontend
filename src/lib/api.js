@@ -43,7 +43,7 @@ async function request(path, options) {
   const data = await res.json().catch(() => null);
   if (res.status === 401) {
     if (token) signOut(); // 토큰이 만료됐거나 잘못됨 → 다시 로그인하게 한다
-    throw new ApiError("UNAUTHORIZED", data?.message || "로그인이 필요해요.");
+    throw new ApiError(data?.code || "UNAUTHORIZED", data?.message || "로그인이 필요해요.");
   }
   if (res.status === 403) throw new ApiError("FORBIDDEN", data?.message || "볼 수 있는 권한이 없어요.");
   if (!res.ok) {
@@ -133,6 +133,8 @@ export const devLogin = (email, name) => request("/api/auth/dev-login", { method
 
 // ----- 내 정보·설정·이동 조건 -----
 export const getMe = () => request("/api/me");
+/** 회원 탈퇴 (204). 저장 데이터·사진이 지워지고, 반영된 제보는 제보자 정보만 지운 채 남는다 */
+export const deleteMe = () => request("/api/me", { method: "DELETE" });
 /** 보낸 값만 바뀐다: { fontSize, notify, mobility } */
 export const updateSettingsApi = (patch) => request("/api/me/settings", { method: "PATCH", body: json(patch) });
 export const getConditionApi = () => request("/api/me/condition");
@@ -202,7 +204,7 @@ export async function getReportPhotoUrl(id) {
 }
 
 // ----- 관리자 -----
-/** 응답 한 건: { report: {…내 제보와 같은 모양}, memberId, handlerId, barrierId, verifiedSlopeId } */
+/** 응답 한 건: { report: {…내 제보와 같은 모양}, memberId, reporterName, reporterEmail, handlerId, handlerName, barrierId, verifiedSlopeId } */
 export const getAdminReports = (status) => request(`/api/admin/reports${status && status !== "ALL" ? `?status=${status}` : ""}`);
 /**
  * 제보 처리: { status, memo, barrier?: { type, placeName, detail, available }, slopePercent? }
