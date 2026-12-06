@@ -22,10 +22,16 @@ export const isBlocked = (b) => b.available === false;
  * 표시는 아래 목록과 같은 내용이고, 표시를 누르면 목록에서 그 항목을 고른다.
  */
 export default function BarrierMap({ barriers, selectedId, onSelect }) {
-  return KAKAO_KEY ? (
-    <KakaoBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
-  ) : (
-    <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
+  // 출처 표시는 카카오 지도·미리보기 지도 모두에
+  return (
+    <>
+      {KAKAO_KEY ? (
+        <KakaoBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
+      ) : (
+        <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
+      )}
+      <MapAttribution />
+    </>
   );
 }
 
@@ -48,7 +54,7 @@ function KakaoBarrierMap({ barriers, selectedId, onSelect }) {
         const bounds = new kakao.maps.LatLngBounds();
         for (const b of barriers) {
           const pos = new kakao.maps.LatLng(b.lat, b.lng);
-          const marker = new kakao.maps.Marker({ map: map.current, position: pos, title: b.placeName, zIndex: b.id === selectedId ? 2 : 1 });
+          const marker = new kakao.maps.Marker({ map: map.current, position: pos, title: b.placeName || "이름 없는 곳", zIndex: b.id === selectedId ? 2 : 1 });
           kakao.maps.event.addListener(marker, "click", () => onSelect(b.id));
           drawn.current.push(marker);
           bounds.extend(pos);
@@ -64,12 +70,7 @@ function KakaoBarrierMap({ barriers, selectedId, onSelect }) {
   }, [barriers, selectedId, onSelect]);
 
   if (failed) return <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />;
-  return (
-    <>
-      <div ref={box} className="absolute inset-0" role="region" aria-label="이동장벽 위치 지도" />
-      <MapAttribution />
-    </>
-  );
+  return <div ref={box} className="absolute inset-0" role="region" aria-label="이동장벽 위치 지도" />;
 }
 
 function PreviewBarrierMap({ barriers, selectedId, onSelect }) {
@@ -122,7 +123,7 @@ function PreviewBarrierMap({ barriers, selectedId, onSelect }) {
             role="button"
             tabIndex={0}
             aria-pressed={selected}
-            aria-label={`${t.label}: ${b.placeName}${isBlocked(b) ? " (지금 지나갈 수 없음)" : ""}`}
+            aria-label={`${t.label}: ${b.placeName || "이름 없는 곳"}${isBlocked(b) ? " (지금 지나갈 수 없음)" : ""}`}
             onClick={() => onSelect(b.id)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -143,7 +144,7 @@ function PreviewBarrierMap({ barriers, selectedId, onSelect }) {
             )}
             {selected && (
               <text y={r + 40} textAnchor="middle" fontSize="34" fontWeight="700" fill="#18181b" stroke="#fff" strokeWidth="9" paintOrder="stroke" aria-hidden="true">
-                {b.placeName}
+                {b.placeName || "이름 없는 곳"}
               </text>
             )}
           </g>

@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Camera, CircleCheck, Inbox, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Camera, CircleCheck, Inbox, LoaderCircle, MapPinned, ShieldAlert, ShieldCheck } from "lucide-react";
 import StatusScreen, { ButtonLink } from "@/components/common/status-screen";
 import { USE_MOCK } from "@/lib/auth";
-import { getAdminReports, handleReport } from "@/lib/api";
+import { getAdminReports, handleReport, importOsmBarriers } from "@/lib/api";
 import ReportPhoto from "@/components/common/report-photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -218,6 +218,8 @@ export default function AdminPage() {
           <ReportDetail key={`${selected.id}-${selected.status}`} report={selected} message={message} error={actionError} onChange={changeStatus} />
         )}
       </div>
+
+      {serverMode && <OsmImportCard />}
     </main>
   );
 }
@@ -382,6 +384,61 @@ function ReportDetail({ report, message, error, onChange }) {
           처리 취소
         </Button>
       )}
+    </Card>
+  );
+}
+
+/**
+ * OpenStreetMap 계단·엘리베이터·턱 다시 가져오기.
+ * 예전에 가져온 OSM 데이터는 지우고 새로 넣는다 (공공데이터·제보로 등록한 장벽은 그대로).
+ */
+function OsmImportCard() {
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+
+  async function run() {
+    setRunning(true);
+    setError("");
+    setResult(null);
+    try {
+      setResult(await importOsmBarriers());
+    } catch (e) {
+      setError(e?.message || "가져오지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  return (
+    <Card className="flex flex-col gap-4 p-5" aria-labelledby="osm-title">
+      <div className="flex flex-col gap-1">
+        <h2 id="osm-title" className="flex items-center gap-2 text-lg font-bold">
+          <MapPinned size={20} aria-hidden="true" />
+          이동장벽 데이터 · OpenStreetMap
+        </h2>
+        <p className="text-[0.9375rem] text-zinc-600">
+          안양시 안의 계단·엘리베이터·턱 정보를 OpenStreetMap에서 새로 가져와요. 예전에 가져온 OSM 정보는 지우고 바꾸며,
+          공공데이터나 제보로 등록한 장벽은 그대로 둬요. 30초~1분쯤 걸려요.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={run} disabled={running} aria-describedby="osm-status">
+          {running && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
+          {running ? "가져오는 중…" : "OpenStreetMap에서 다시 가져오기"}
+        </Button>
+        <p id="osm-status" role="status" aria-live="polite" className="text-[0.9375rem]">
+          {result && (
+            <span className="font-semibold text-brand-ink">
+              계단 {result.stairs}곳 · 엘리베이터 {result.elevators}곳 · 턱 {result.curbs}곳을 가져왔어요 (예전 {result.deletedBefore}곳 바꿈)
+            </span>
+          )}
+          {error && <span role="alert" className="font-semibold text-[#a3302a]">{error}</span>}
+        </p>
+      </div>
+      <p className="text-xs text-zinc-500">
+        데이터: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">© OpenStreetMap 기여자</a> (ODbL)
+      </p>
     </Card>
   );
 }

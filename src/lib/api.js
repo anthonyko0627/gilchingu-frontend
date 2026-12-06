@@ -21,7 +21,7 @@ function checkOnline() {
   if (isOffline()) throw new ApiError("OFFLINE", OFFLINE_MESSAGE);
 }
 
-async function request(path, options) {
+async function request(path, options, retried = false) {
   checkOnline();
   let res;
   // 사진처럼 FormData 를 보낼 때는 브라우저가 Content-Type(multipart 경계값 포함)을 정하게 둔다
@@ -42,7 +42,11 @@ async function request(path, options) {
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
   if (res.status === 401) {
-    if (token) signOut(); // 토큰이 만료됐거나 잘못됨 → 다시 로그인하게 한다
+    if (token) {
+      signOut(); // 토큰이 만료됐거나 잘못됨 (서버를 다시 켠 경우 등) → 다시 로그인하게 한다
+      // 누구나 볼 수 있는 API(장벽 목록·경로 검색 등)는 토큰 없이 한 번 더 시도한다
+      if (!retried) return request(path, options, true);
+    }
     throw new ApiError(data?.code || "UNAUTHORIZED", data?.message || "로그인이 필요해요.");
   }
   if (res.status === 403) throw new ApiError("FORBIDDEN", data?.message || "볼 수 있는 권한이 없어요.");
@@ -213,3 +217,8 @@ export const getAdminReports = (status) => request(`/api/admin/reports${status &
  * APPLIED 일 때 경사(STEEP) 제보는 slopePercent(현장에서 잰 경사도 %) 필수, 그 밖은 이동장벽으로 등록된다.
  */
 export const handleReport = (id, body) => request(`/api/admin/reports/${id}`, { method: "PATCH", body: json(body) });
+/**
+ * OpenStreetMap 계단·엘리베이터·턱 다시 가져오기 (관리자). 예전 OSM 데이터는 지우고 안양시 경계 안만 새로 넣는다.
+ * 응답: { stairs, elevators, curbs, deletedBefore }. OSM 서버가 느려서 30초~1분 걸린다.
+ */
+export const importOsmBarriers = () => request("/api/admin/barriers/import-osm", { method: "POST" });

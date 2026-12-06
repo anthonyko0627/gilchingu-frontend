@@ -177,7 +177,7 @@ export default function InfoPage() {
                         <t.icon size={20} aria-hidden="true" />
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="font-semibold">{b.placeName}</span>
+                        <span className="font-semibold">{b.placeName || "이름 없는 곳"}</span>
                         <span className="text-[0.875rem] text-zinc-600">{b.detail}</span>
                         <span className="flex flex-wrap items-center gap-1.5">
                           <AvailabilityBadge barrier={b} />

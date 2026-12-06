@@ -13,10 +13,16 @@ export const KAKAO_KEY = process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY;
  * - 키가 없으면 간단한 미리보기 지도(SVG)로 그린다.
  */
 export default function RouteMap({ origin, destination, routes = [], selectedId }) {
-  return KAKAO_KEY ? (
-    <KakaoRouteMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
-  ) : (
-    <PreviewMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
+  // 출처 표시는 카카오 지도·미리보기 지도 모두에 (미리보기에도 OSM 장벽·고도 정보가 나온다)
+  return (
+    <>
+      {KAKAO_KEY ? (
+        <KakaoRouteMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
+      ) : (
+        <PreviewMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
+      )}
+      <MapAttribution />
+    </>
   );
 }
 
@@ -95,12 +101,7 @@ function KakaoRouteMap({ origin, destination, routes, selectedId }) {
   }, [origin, destination, routes, selectedId]);
 
   if (failed) return <PreviewMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />;
-  return (
-    <>
-      <div ref={box} className="absolute inset-0" role="region" aria-label="경로 지도" />
-      <MapAttribution />
-    </>
-  );
+  return <div ref={box} className="absolute inset-0" role="region" aria-label="경로 지도" />;
 }
 
 /** 지도 키 없이 보는 미리보기 지도 */
