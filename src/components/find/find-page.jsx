@@ -4,17 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowUpDown, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Clock, House, Info, LocateFixed, MapPin,
-  Search, SlidersHorizontal, TriangleAlert, X,
+  ArrowUpDown, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, CircleCheck, Clock, House, Info, LocateFixed, MapPin,
+  Search, SlidersHorizontal, TriangleAlert, WifiOff, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import SlopeBar, { SlopeChip } from "@/components/slope-bar";
+import SlopeBar, { ReliabilityLegend, SlopeChip, isEstimated } from "@/components/slope-bar";
 import RouteMap from "@/components/find/route-map";
 import Onboarding from "@/components/onboarding";
+import StorageNote from "@/components/common/storage-note";
 import { ApiError, searchPlaces, searchRoutes } from "@/lib/api";
 import { DEFAULT_ORIGIN } from "@/lib/mock";
 import { placeFromParams } from "@/lib/route-link";
+import { useOnline } from "@/lib/network";
 import { SLOPE_LEVELS } from "@/lib/slope";
 import {
   addRecentRoute, isPlaceSaved, savePlace, saveRoute, useHydrated, useStore,
@@ -67,6 +69,15 @@ export default function FindPage() {
   useEffect(() => {
     if (destination && hydrated) runSearch(destination, condition, origin);
   }, [destination, condition, origin, runSearch, hydrated]);
+
+  // 인터넷이 끊겨서 못 찾았으면, 다시 연결되는 순간 자동으로 다시 찾는다
+  const online = useOnline();
+  const failedByNetwork = state.status === "error" && ["OFFLINE", "NETWORK"].includes(state.error.code);
+  useEffect(() => {
+    if (online && failedByNetwork && destination) runSearch(destination, condition, origin);
+    // 연결 상태가 바뀔 때만 다시 시도한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
 
   function locate() {
     if (!navigator.geolocation) {
@@ -219,7 +230,7 @@ function PlaceSearch({ value, onSelect, near }) {
         setStatus(result.length ? "done" : "empty");
       } catch (err) {
         setItems([]);
-        setStatus(err.code === "NETWORK" ? "network" : "error");
+        setStatus(err.code === "OFFLINE" ? "offline" : err.code === "NETWORK" ? "network" : "error");
       }
     }, 300);
   }
@@ -277,6 +288,7 @@ function PlaceSearch({ value, onSelect, near }) {
               검색 결과가 없어요. 지금은 <b>경기도 안양시</b> 안의 장소만 찾을 수 있어요.
             </p>
           )}
+          {status === "offline" && <p className="p-4 text-sm text-zinc-600">인터넷이 끊겨 있어요. 연결되면 다시 검색해 주세요.</p>}
           {status === "network" && <p className="p-4 text-sm text-zinc-600">서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
           {status === "error" && <p className="p-4 text-sm text-zinc-600">검색하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
           {status === "done" && (
@@ -427,6 +439,18 @@ function ErrorState({ error, onRetry }) {
       </div>
     );
   }
+  if (error.code === "OFFLINE") {
+    return (
+      <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-5" role="alert">
+        <WifiOff size={24} className="text-zinc-700" aria-hidden="true" />
+        <h2 className="text-lg font-bold">인터넷이 끊겼어요</h2>
+        <p className="text-[0.9375rem] text-zinc-600">
+          연결되면 자동으로 다시 찾아요. 와이파이나 모바일 데이터가 켜져 있는지 확인해 주세요.
+        </p>
+        <Button variant="outline" onClick={onRetry} className="self-start">지금 다시 시도</Button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-5" role="alert">
       <h2 className="text-lg font-bold">길을 찾지 못했어요</h2>
@@ -480,7 +504,10 @@ function Results({ data, selectedId, onSelect, condition, onRelax }) {
               <span className="text-sm text-zinc-500">{formatDistance(r.distanceM)}</span>
               <span className="ml-auto"><SlopeChip level={r.maxSlopeLevel} /></span>
             </span>
-            <SlopeBar sections={r.sections} />
+            <span className="flex flex-col gap-1.5">
+              <SlopeBar sections={r.sections} />
+              <ReliabilityLegend sections={r.sections} />
+            </span>
             <span className="flex flex-wrap gap-1.5">
               <Badge>최대 경사 {r.maxSlopeLevel}단계</Badge>
               <Badge>{r.stairsCount ? `계단 ${r.stairsCount}곳` : "계단 없음"}</Badge>
@@ -497,8 +524,8 @@ function Results({ data, selectedId, onSelect, condition, onRelax }) {
       <p className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-[0.8125rem] text-zinc-600">
         <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>
-          경사는 고도 데이터로 추정한 값이라 실제와 조금 다를 수 있어요. 다르면{" "}
-          <Link href="/my#report" className="font-semibold text-brand-ink underline underline-offset-2">제보해 주세요</Link>.
+          <b>확인됨</b>은 현장이나 공공데이터로 확인한 구간, <b>추정</b>(빗금)은 고도 데이터로 계산한 구간이라 실제와 조금 다를 수 있어요. 다르면{" "}
+          <Link href="/my/report" className="font-semibold text-brand-ink underline underline-offset-2">제보해 주세요</Link>.
         </span>
       </p>
     </div>
@@ -512,7 +539,8 @@ function RouteSteps({ route, origin, destination }) {
   const routeSaved = savedRouteId === `${route.id}:${destination?.lat},${destination?.lng}`;
   return (
     <section aria-label="구간 안내" className="flex flex-col gap-2 border-t border-zinc-200 pt-4">
-      <h2 className="font-bold">구간 안내</h2>
+      <SectionReliability sections={route.sections} />
+      <h2 className="mt-2 font-bold">구간 안내</h2>
       <ol className="flex flex-col">
         {route.steps.map((s, i) => (
           <li key={i} className="flex items-start gap-3 border-b border-zinc-100 py-2.5 last:border-0">
@@ -543,11 +571,34 @@ function RouteSteps({ route, origin, destination }) {
       <p className="text-[0.8125rem] text-zinc-500" role="status">
         {routeSaved ? (
           <>저장한 경로는 <Link href="/saved?tab=routes" className="font-semibold text-brand-ink underline underline-offset-2">저장</Link> 메뉴에서 볼 수 있어요.</>
-        ) : (
-          "지금은 이 기기에만 저장돼요. 로그인 기능이 생기면 계정으로 옮길 수 있어요."
-        )}
+        ) : null}
       </p>
+      {!routeSaved && <StorageNote />}
     </section>
+  );
+}
+
+/** 구간별 경사와 신뢰도: 단계 · 거리 · 확인됨/추정 */
+function SectionReliability({ sections }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h2 className="font-bold">구간별 경사</h2>
+      <ol className="flex flex-col gap-1.5">
+        {sections.map((s, i) => {
+          const est = isEstimated(s);
+          return (
+            <li key={i} className="flex min-h-10 items-center gap-3 rounded-lg bg-zinc-50 px-3 py-1.5">
+              <span className="w-12 shrink-0 text-[0.8125rem] font-semibold text-zinc-500">{i + 1}구간</span>
+              <span className="flex-1"><SlopeChip level={s.level} /></span>
+              <span className="text-[0.8125rem] tabular-nums text-zinc-600">{formatDistance(s.distanceM)}</span>
+              <Badge variant={est ? "warn" : "brand"} className="w-16 justify-center">
+                {est ? "추정" : (<><CircleCheck size={14} aria-hidden="true" />확인됨</>)}
+              </Badge>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -561,6 +612,13 @@ function SlopeLegend() {
           <span className="hidden sm:inline">{s.name}</span>
         </span>
       ))}
+      <span className="mt-1 flex items-center gap-1.5 border-t border-zinc-100 px-1 pt-1.5 text-xs text-zinc-700">
+        <svg width="20" height="8" aria-hidden="true" className="shrink-0">
+          <path d="M1 4H19" stroke="#71717a" strokeWidth="6" strokeLinecap="round" />
+          <path d="M1 4H19" stroke="#fff" strokeWidth="2" strokeDasharray="3 3" />
+        </svg>
+        추정
+      </span>
     </div>
   );
 }

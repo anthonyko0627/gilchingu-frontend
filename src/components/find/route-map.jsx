@@ -1,10 +1,11 @@
 "use client";
 
+import MapAttribution from "@/components/common/map-attribution";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { splitPathBySections } from "@/lib/geo";
 import { slopeOf } from "@/lib/slope";
 
-const KAKAO_KEY = process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY;
+export const KAKAO_KEY = process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY;
 
 /**
  * 경로 지도.
@@ -12,14 +13,20 @@ const KAKAO_KEY = process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY;
  * - 키가 없으면 간단한 미리보기 지도(SVG)로 그린다.
  */
 export default function RouteMap({ origin, destination, routes = [], selectedId }) {
-  return KAKAO_KEY ? (
-    <KakaoRouteMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
-  ) : (
-    <PreviewMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
+  // 출처 표시는 카카오 지도·미리보기 지도 모두에 (미리보기에도 OSM 장벽·고도 정보가 나온다)
+  return (
+    <>
+      {KAKAO_KEY ? (
+        <KakaoRouteMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
+      ) : (
+        <PreviewMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
+      )}
+      <MapAttribution />
+    </>
   );
 }
 
-function loadKakao() {
+export function loadKakao() {
   if (typeof window === "undefined") return Promise.reject();
   if (window.kakao?.maps?.LatLng) return Promise.resolve(window.kakao);
   if (!window.__kakaoLoading) {
@@ -66,6 +73,17 @@ function KakaoRouteMap({ origin, destination, routes, selectedId }) {
               strokeOpacity: selected ? 1 : 0.6,
             });
             drawn.current.push(line);
+            if (selected && part.estimated) {
+              // 추정 구간: 흰 점선을 겹쳐 확인된 구간과 구분
+              drawn.current.push(new kakao.maps.Polyline({
+                map: map.current,
+                path: part.coords.map(([lat, lng]) => new kakao.maps.LatLng(lat, lng)),
+                strokeWeight: 3,
+                strokeColor: "#ffffff",
+                strokeOpacity: 0.85,
+                strokeStyle: "shortdash",
+              }));
+            }
             part.coords.forEach(([lat, lng]) => bounds.extend(new kakao.maps.LatLng(lat, lng)));
           }
         }
@@ -122,18 +140,26 @@ function PreviewMap({ origin, destination, routes, selectedId }) {
       <rect x="560" y="150" width="200" height="120" rx="14" fill="#d3ebdc" />
       {ordered.map((r) => {
         const selected = r.id === selectedId;
-        return splitPathBySections(r.path, r.sections).map((part, i) => (
-          <polyline
-            key={`${r.id}-${i}`}
-            points={part.coords.map((c) => project(c).join(",")).join(" ")}
-            fill="none"
-            stroke={selected ? slopeOf(part.level).color : "#a1a1aa"}
-            strokeOpacity={selected ? 1 : 0.7}
-            strokeWidth={selected ? 11 : 7}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ));
+        return splitPathBySections(r.path, r.sections).map((part, i) => {
+          const points = part.coords.map((c) => project(c).join(",")).join(" ");
+          return (
+            <g key={`${r.id}-${i}`}>
+              <polyline
+                points={points}
+                fill="none"
+                stroke={selected ? slopeOf(part.level).color : "#a1a1aa"}
+                strokeOpacity={selected ? 1 : 0.7}
+                strokeWidth={selected ? 11 : 7}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {/* 추정 구간: 흰 점선을 겹쳐 확인된 구간과 구분 */}
+              {selected && part.estimated && (
+                <polyline points={points} fill="none" stroke="#fff" strokeOpacity={0.85} strokeWidth={3} strokeDasharray="6 8" strokeLinejoin="round" />
+              )}
+            </g>
+          );
+        });
       })}
       <circle cx={o[0]} cy={o[1]} r="11" fill="#8b78d6" stroke="#fff" strokeWidth="4" />
       {d && (

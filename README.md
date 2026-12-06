@@ -18,7 +18,13 @@
 | `/` | 길 찾기 — 도착지 검색, 이동 조건, 추천 경로, 구간 안내, 경로·도착지 저장 |
 | `/info` | 경사·장벽 정보 — 경사 5단계 기준표, 계단·단차·엘리베이터·공사 목록 |
 | `/saved` | 저장 — 장소 · 경로 · 최근 경로 |
-| `/my` | 마이페이지 — 이동 조건, 글자 크기·알림, 불편 구간 제보, 홈 화면에 추가 |
+| `/my` | 마이페이지 — 이동 조건 설정 |
+| `/my/report` | 불편 구간 제보 |
+| `/my/settings` | 글자 크기·알림, 홈 화면에 추가 |
+| `/login` | 로그인 (Google Client ID가 있으면 실제 Google 로그인, 없으면 예시 계정) |
+| `/signup` | 첫 로그인 약관 동의 |
+| `/admin` | 관리자 · 제보 관리 (메뉴에 없음, 주소로만. 실제 서버 모드에서는 관리자만) |
+| `/terms/service` 등 | 약관 전문 (초안) |
 | `/onboarding` | 이동 조건 정하기 3단계 (첫 방문 때는 길 찾기 화면 위에 자동으로 떠요) |
 
 ## 실행하기
@@ -39,19 +45,23 @@ npm run build                # 배포용 빌드 확인
 | `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8080` | 백엔드 주소 |
 | `NEXT_PUBLIC_USE_MOCK` | `true` | `true`면 가짜 데이터, `false`면 실제 백엔드 |
 | `NEXT_PUBLIC_KAKAO_MAP_JS_KEY` | (비어 있음) | 카카오 디벨로퍼스 > 앱 키 > JavaScript 키 (플랫폼 > Web에 `http://localhost:3000` 등록). 없으면 미리보기 지도 |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | (비어 있음) | 구글 OAuth 클라이언트 ID (백엔드 `GOOGLE_CLIENT_ID`와 같은 값). 없으면 예시 계정으로 화면만 확인 |
+| `NEXT_PUBLIC_DEV_LOGIN` | `false` | `true`면 로그인 화면에 개발용 이메일 로그인 칸 (백엔드 `DEV_LOGIN=true` 필요) |
 
 ## 데이터 저장
 
-로그인·저장·제보 API가 아직 백엔드에 없어서, 저장 장소·경로·최근 경로·이동 조건·제보·글자 크기는 브라우저 `localStorage`에 저장해요. 모양은 DB 테이블과 맞춰 두었어요. API가 생기면 `src/lib/store.js` 안쪽만 서버 호출로 바꾸면 돼요.
+실제 계정으로 로그인하면 저장 장소·경로·최근 경로·이동 조건·설정·제보를 백엔드에 저장하고, 로그인 전에는 브라우저 `localStorage`에 저장해요 (`src/lib/store.js`). 자세한 내용은 [`docs/backend-connection.md`](docs/backend-connection.md)에 있어요.
 
 ## 문서
 
+- [`docs/backend-connection.md`](docs/backend-connection.md) — 백엔드 연결 안내 (환경 변수, 함수 ↔ API 표, 백엔드에 없는 것)
+- [`docs/web-ui-guide.md`](docs/web-ui-guide.md) — 웹 화면 UI 개발 가이드 (디자인 규칙, 화면별 명세, 진행 상황)
 - [`docs/mvp-work-log.md`](docs/mvp-work-log.md) — 작업 기록 (폴더 구조, 만든 것, 확인한 것, 남은 일)
 - [`docs/ui-ux-review.md`](docs/ui-ux-review.md) — UI/UX 평가와 개선 과제
 
 ## 남은 일
 
 - [ ] 카카오 JavaScript 키로 실제 지도 확인
-- [ ] `NEXT_PUBLIC_USE_MOCK=false`로 백엔드와 연결해서 확인
-- [ ] Google 로그인 (백엔드 API 필요) — 이 기기 데이터를 계정으로 옮기기
-- [ ] 저장·이동 조건·제보·이동장벽 API 연결
+- [ ] `NEXT_PUBLIC_USE_MOCK=false`로 실제 DB(TiDB) 백엔드에 붙여 처음부터 끝까지 확인 (메모리 DB로는 확인함)
+- [ ] Google Client ID 넣고 실제 Google 로그인 확인 (화면·흐름은 완료)
+- [ ] 백엔드에 카카오·T맵 키 넣고 실제 장소 검색·경로 검색 확인

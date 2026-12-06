@@ -28,9 +28,9 @@ export function mockRoutes({ origin, destination, condition }) {
     distanceM: 830, durationMin: 11, maxSlopeLevel: 4, stairsCount: 0,
     warnings: max >= 4 ? [] : [`4단계 경사 포함 · 내 조건(${max}단계) 초과`],
     sections: [
-      { level: 1, distanceM: 300, estimated: true },
+      { level: 1, distanceM: 300, estimated: false },
       { level: 2, distanceM: 120, estimated: true },
-      { level: 4, distanceM: 210, estimated: true },
+      { level: 4, distanceM: 210, estimated: false },
       { level: 1, distanceM: 200, estimated: true },
     ],
     path: path(origin, destination, (origin.lng + destination.lng) / 2 - 0.002),
@@ -44,9 +44,9 @@ export function mockRoutes({ origin, destination, condition }) {
     id: "r1", label: "조건에 맞는 길", recommended: true, meetsCondition: true,
     distanceM: 1300, durationMin: 18, maxSlopeLevel: 2, stairsCount: 0, warnings: [],
     sections: [
-      { level: 1, distanceM: 450, estimated: true },
+      { level: 1, distanceM: 450, estimated: false },
       { level: 2, distanceM: 300, estimated: true },
-      { level: 1, distanceM: 550, estimated: true },
+      { level: 1, distanceM: 550, estimated: false },
     ],
     path: path(origin, destination, Math.max(origin.lng, destination.lng) + 0.004),
     steps: [
@@ -74,4 +74,14 @@ export const mockBarriers = [
   { id: 6, type: "CURB", placeName: "관평로170번길 횡단보도", lat: 37.3912, lng: 126.9619, detail: "보도 턱 약 6cm", available: true, source: "REPORT", updatedAt: "2026-12-01T18:30:00" },
   { id: 7, type: "CURB", placeName: "안양중앙시장 남문 앞", lat: 37.3981, lng: 126.9219, detail: "보도 턱 약 8cm, 노점 때문에 보도 폭 좁음", available: true, source: "REPORT", updatedAt: "2026-11-25T11:00:00" },
   { id: 8, type: "CONSTRUCTION", placeName: "시민대로 보도 공사", lat: 37.3935, lng: 126.9545, detail: "보도 한쪽 통행 막힘 (12/15까지)", available: false, source: "PUBLIC_DATA", updatedAt: "2026-12-03T08:00:00" },
+];
+
+/** 관리자 화면 예시 제보 (제보 API가 생기기 전 화면 확인용) */
+export const SAMPLE_REPORTS = [
+  { id: "s27", no: 27, type: "ELEVATOR_BROKEN", placeName: "평촌역 3번 출구", content: "3번 출구 엘리베이터가 점검 중이라 멈춰 있어요.", hasPhoto: true, status: "CHECKING", createdAt: "2026-12-02T10:14:00+09:00", reporter: "gilchingu01" },
+  { id: "s26", no: 26, type: "CURB", placeName: "범계 로데오거리 상가 앞", content: "상가 앞 보도 공사로 턱이 생겼어요.", hasPhoto: true, status: "APPLIED", adminMemo: "단차 약 7cm로 확인해서 등록했어요. 단차 피하기를 켜면 이 길을 돌아가요.", createdAt: "2026-12-01T18:02:00+09:00", reporter: "gilchingu07" },
+  { id: "s25", no: 25, type: "STEEP", placeName: "평촌중학교 뒷길", content: "학교 뒷길 오르막이 너무 가팔라요.", hasPhoto: false, status: "RECEIVED", createdAt: "2026-11-30T08:41:00+09:00", reporter: "gilchingu12" },
+  { id: "s24", no: 24, type: "CONSTRUCTION", placeName: "시민대로 보도", content: "보도블록 교체 공사로 통행이 안 돼요.", hasPhoto: true, status: "RECEIVED", createdAt: "2026-11-29T13:20:00+09:00", reporter: "gilchingu03" },
+  { id: "s23", no: 23, type: "ETC", placeName: "안양역 광장", content: "길에 자전거가 많이 세워져 있어요.", hasPhoto: false, status: "REJECTED", adminMemo: "현장을 확인했는데 휠체어가 지나갈 폭(1.2m 이상)이 남아 있어서 장벽으로 등록하지 않았어요.", createdAt: "2026-11-28T19:55:00+09:00", reporter: "gilchingu09" },
+  { id: "s22", no: 22, type: "STAIRS", placeName: "평촌중앙공원 북쪽 입구", content: "공원 북쪽 입구에 계단만 있어요.", hasPhoto: true, status: "APPLIED", createdAt: "2026-11-27T11:03:00+09:00", reporter: "gilchingu05" },
 ];

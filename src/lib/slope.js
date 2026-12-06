@@ -10,3 +10,12 @@ export const SLOPE_LEVELS = [
 export function slopeOf(level) {
   return SLOPE_LEVELS[Math.min(Math.max(level, 1), 5) - 1];
 }
+
+/** 경사도(%) → 단계 (db/seed.sql 경계값: 2 · 5 · 8.33 · 12, 아래 경계는 그 단계에 포함) */
+export function levelOfPercent(percent) {
+  if (percent < 2) return 1;
+  if (percent < 5) return 2;
+  if (percent < 8.33) return 3;
+  if (percent < 12) return 4;
+  return 5;
+}

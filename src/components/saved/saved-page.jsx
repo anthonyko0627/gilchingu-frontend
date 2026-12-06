@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState, Field, inputClass } from "@/components/ui/field";
 import SlopeBar, { SlopeChip } from "@/components/slope-bar";
 import { findHref } from "@/lib/route-link";
+import StorageNote from "@/components/common/storage-note";
 import {
   clearRecentRoutes, deletePlace, deleteRecentRoute, deleteRoute, renamePlace, renameRoute, useHydrated, useStore,
 } from "@/lib/store";
@@ -44,7 +45,7 @@ export default function SavedPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 py-6 md:px-8 md:py-10">
+    <main className="mx-auto flex w-full max-w-[75rem] flex-1 flex-col gap-5 px-4 py-6 md:px-8 md:py-10">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold tracking-tight">저장</h1>
         <p className="text-[0.9375rem] text-zinc-600">자주 가는 장소와 경로를 모아 두고 바로 길을 찾아요.</p>
@@ -86,7 +87,7 @@ export default function SavedPage() {
           <RecentList items={recentRoutes} onClear={() => setDialog({ kind: "clear" })} />
         )}
         {hydrated && (
-          <p className="text-[0.8125rem] text-zinc-500">지금은 이 기기에만 저장돼요. 로그인 기능이 생기면 계정으로 옮길 수 있어요.</p>
+          <StorageNote />
         )}
       </div>
 

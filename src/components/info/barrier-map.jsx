@@ -1,0 +1,178 @@
+"use client";
+
+import MapAttribution from "@/components/common/map-attribution";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { KAKAO_KEY, loadKakao } from "@/components/find/route-map";
+import { BARRIER_TYPES } from "@/lib/barrier";
+
+/** 종류별 표시 색 (모양·아이콘도 함께 달라서 색만으로 구분하지 않는다) */
+export const BARRIER_COLOR = {
+  ELEVATOR: "#6d58c7",
+  STAIRS: "#a3302a",
+  CURB: "#9a5a10",
+  CONSTRUCTION: "#3f3f46",
+  ETC: "#71717a",
+};
+
+/** 지금 지나갈 수 없는 장벽 (고장 난 엘리베이터, 통행 막힌 공사) */
+export const isBlocked = (b) => b.available === false;
+
+/**
+ * 이동장벽 위치 지도. 카카오 키가 있으면 카카오 지도, 없으면 미리보기 지도.
+ * 표시는 아래 목록과 같은 내용이고, 표시를 누르면 목록에서 그 항목을 고른다.
+ */
+export default function BarrierMap({ barriers, selectedId, onSelect }) {
+  // 출처 표시는 카카오 지도·미리보기 지도 모두에
+  return (
+    <>
+      {KAKAO_KEY ? (
+        <KakaoBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
+      ) : (
+        <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
+      )}
+      <MapAttribution />
+    </>
+  );
+}
+
+function KakaoBarrierMap({ barriers, selectedId, onSelect }) {
+  const box = useRef(null);
+  const map = useRef(null);
+  const drawn = useRef([]);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    loadKakao()
+      .then((kakao) => {
+        if (!alive || !box.current) return;
+        if (!map.current) {
+          map.current = new kakao.maps.Map(box.current, { center: new kakao.maps.LatLng(37.3943, 126.9568), level: 6 });
+        }
+        drawn.current.forEach((m) => m.setMap(null));
+        drawn.current = [];
+        const bounds = new kakao.maps.LatLngBounds();
+        for (const b of barriers) {
+          const pos = new kakao.maps.LatLng(b.lat, b.lng);
+          const marker = new kakao.maps.Marker({ map: map.current, position: pos, title: b.placeName || "이름 없는 곳", zIndex: b.id === selectedId ? 2 : 1 });
+          kakao.maps.event.addListener(marker, "click", () => onSelect(b.id));
+          drawn.current.push(marker);
+          bounds.extend(pos);
+        }
+        const selected = barriers.find((b) => b.id === selectedId);
+        if (selected) map.current.panTo(new kakao.maps.LatLng(selected.lat, selected.lng));
+        else if (barriers.length) map.current.setBounds(bounds, 30, 30, 30, 30);
+      })
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [barriers, selectedId, onSelect]);
+
+  if (failed) return <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />;
+  return <div ref={box} className="absolute inset-0" role="region" aria-label="이동장벽 위치 지도" />;
+}
+
+function PreviewBarrierMap({ barriers, selectedId, onSelect }) {
+  const W = 1000;
+  const H = 450; // 지도 칸의 가로세로 비율(aspect-[20/9])과 맞춘다
+  const project = useMemo(() => {
+    const lats = barriers.map((b) => b.lat);
+    const lngs = barriers.map((b) => b.lng);
+    // 표시가 가장자리에 붙지 않게 여백을 두고, 한 곳만 있어도 범위가 0이 되지 않게 최소 폭을 둔다
+    const span = (arr, min) => {
+      const lo = Math.min(...arr), hi = Math.max(...arr);
+      const pad = Math.max((hi - lo) * 0.15, min);
+      return [lo - pad, hi + pad];
+    };
+    const [minLat, maxLat] = span(lats, 0.003);
+    const [minLng, maxLng] = span(lngs, 0.004);
+    const s = Math.min(W / (maxLng - minLng), H / (maxLat - minLat));
+    const ox = (W - (maxLng - minLng) * s) / 2;
+    const oy = (H - (maxLat - minLat) * s) / 2;
+    return (lat, lng) => [ox + (lng - minLng) * s, oy + (maxLat - lat) * s];
+  }, [barriers]);
+
+  // 고른 표시를 맨 위에 그린다
+  const ordered = [...barriers].sort((a) => (a.id === selectedId ? 1 : -1));
+
+  return (
+    <svg
+      className="absolute inset-0 size-full"
+      viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="xMidYMid meet"
+      role="group"
+      aria-label="이동장벽 위치 미리보기 지도. 아래 목록과 같은 내용이에요."
+    >
+      <rect width={W} height={H} fill="#ebe8f1" />
+      <g stroke="#ffffff" strokeLinecap="round" fill="none" aria-hidden="true">
+        {[90, 230, 370].map((y) => <path key={`h${y}`} d={`M0 ${y}H${W}`} strokeWidth="16" />)}
+        {[140, 380, 620, 860].map((x) => <path key={`v${x}`} d={`M${x} 0V${H}`} strokeWidth="16" />)}
+        {[160, 300, 440].map((y) => <path key={`hh${y}`} d={`M0 ${y}H${W}`} strokeWidth="7" />)}
+        {[260, 500, 740].map((x) => <path key={`vv${x}`} d={`M${x} 0V${H}`} strokeWidth="7" />)}
+      </g>
+      {ordered.map((b) => {
+        const [x, y] = project(b.lat, b.lng);
+        const t = BARRIER_TYPES[b.type] || BARRIER_TYPES.ETC;
+        const selected = b.id === selectedId;
+        const r = selected ? 40 : 32;
+        return (
+          <g
+            key={b.id}
+            transform={`translate(${x} ${y})`}
+            role="button"
+            tabIndex={0}
+            aria-pressed={selected}
+            aria-label={`${t.label}: ${b.placeName || "이름 없는 곳"}${isBlocked(b) ? " (지금 지나갈 수 없음)" : ""}`}
+            onClick={() => onSelect(b.id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect(b.id);
+              }
+            }}
+            className="cursor-pointer outline-none [&:focus-visible>circle:first-child]:stroke-brand"
+          >
+            <circle r={r + 5} fill="#fff" stroke={selected ? "#5a45ae" : "#fff"} strokeWidth={selected ? 4 : 0} />
+            <circle r={r} fill={BARRIER_COLOR[b.type] || BARRIER_COLOR.ETC} />
+            <t.icon x={-r * 0.55} y={-r * 0.55} width={r * 1.1} height={r * 1.1} color="#fff" strokeWidth={2.4} aria-hidden="true" />
+            {isBlocked(b) && (
+              <g transform={`translate(${r * 0.8} ${-r * 0.8})`} aria-hidden="true">
+                <circle r="15" fill="#a3302a" stroke="#fff" strokeWidth="4" />
+                <path d="M-6 -6L6 6M6 -6L-6 6" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+              </g>
+            )}
+            {selected && (
+              <text y={r + 40} textAnchor="middle" fontSize="34" fontWeight="700" fill="#18181b" stroke="#fff" strokeWidth="9" paintOrder="stroke" aria-hidden="true">
+                {b.placeName || "이름 없는 곳"}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** 지도 아래 범례 */
+export function BarrierLegend() {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[0.8125rem] text-zinc-600" aria-label="지도 표시 설명">
+      {["ELEVATOR", "STAIRS", "CURB", "CONSTRUCTION"].map((k) => {
+        const t = BARRIER_TYPES[k];
+        return (
+          <li key={k} className="inline-flex items-center gap-1.5">
+            <span className="flex size-5 items-center justify-center rounded-full text-white" style={{ background: BARRIER_COLOR[k] }}>
+              <t.icon size={12} aria-hidden="true" />
+            </span>
+            {t.label}
+          </li>
+        );
+      })}
+      <li className="inline-flex items-center gap-1.5">
+        <span className="flex size-5 items-center justify-center rounded-full bg-[#a3302a] text-[0.6875rem] font-bold text-white" aria-hidden="true">✕</span>
+        지금 지나갈 수 없음
+      </li>
+    </ul>
+  );
+}
