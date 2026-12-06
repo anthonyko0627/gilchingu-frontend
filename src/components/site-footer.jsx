@@ -27,7 +27,10 @@ export default function SiteFooter() {
           </span>
           <span className="text-[0.8125rem] text-zinc-500">교통약자를 위한 맞춤형 경로 안내 · 지원 지역: 경기도 안양시</span>
           <span className="text-xs text-zinc-500">
-            장소 검색: 카카오 로컬 API · 주소·좌표: 행정안전부 주소 정보 · 고도: Open-Meteo Elevation API
+            경로: TMAP · 장소 검색: 카카오 · 주소·좌표: 행정안전부 · 고도: 국토지리정보원 공개DEM · 계단·엘리베이터·지역 경계:{" "}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="hover:underline">
+              © OpenStreetMap 기여자
+            </a>
           </span>
         </div>
         <nav aria-label="약관 및 정책" className="flex flex-wrap content-start gap-x-5 gap-y-2 text-[0.8125rem]">

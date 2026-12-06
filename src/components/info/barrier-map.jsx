@@ -1,5 +1,6 @@
 "use client";
 
+import MapAttribution from "@/components/common/map-attribution";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KAKAO_KEY, loadKakao } from "@/components/find/route-map";
 import { BARRIER_TYPES } from "@/lib/barrier";
@@ -63,7 +64,12 @@ function KakaoBarrierMap({ barriers, selectedId, onSelect }) {
   }, [barriers, selectedId, onSelect]);
 
   if (failed) return <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />;
-  return <div ref={box} className="absolute inset-0" role="region" aria-label="이동장벽 위치 지도" />;
+  return (
+    <>
+      <div ref={box} className="absolute inset-0" role="region" aria-label="이동장벽 위치 지도" />
+      <MapAttribution />
+    </>
+  );
 }
 
 function PreviewBarrierMap({ barriers, selectedId, onSelect }) {

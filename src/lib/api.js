@@ -147,9 +147,11 @@ export const importDeviceData = (state) =>
       condition: state.condition,
       mobility: state.mobility,
       settings: { fontSize: state.settings.fontSize, notify: state.settings.notify },
-      savedPlaces: state.savedPlaces.map((p) => ({ alias: p.alias, name: p.name, roadAddress: p.roadAddress, address: p.address, lat: p.lat, lng: p.lng })),
+      // 별칭이 장소명과 같으면 자동으로 붙은 것이라 보내지 않는다 (카카오 장소명은 서버에 저장 불가)
+      savedPlaces: state.savedPlaces.map((p) => ({ alias: p.alias && p.alias !== p.name ? p.alias : undefined, name: p.name, roadAddress: p.roadAddress, address: p.address, lat: p.lat, lng: p.lng })),
       savedRoutes: state.savedRoutes.map((r) => ({
-        name: r.name, origin: toEndpoint(r.origin), destination: toEndpoint(r.destination),
+        name: r.name && r.name !== `${r.origin.name} → ${r.destination.name}`.slice(0, 30) ? r.name : undefined,
+        origin: toEndpoint(r.origin), destination: toEndpoint(r.destination),
         maxSlopeLevel: r.maxSlopeLevel, distanceM: r.distanceM, durationMin: r.durationMin,
       })),
       recentRoutes: state.recentRoutes.map((r) => ({ origin: toEndpoint(r.origin), destination: toEndpoint(r.destination) })),

@@ -233,7 +233,9 @@ export function savePlace(place, alias) {
     createdAt: new Date().toISOString(),
   };
   set((s) => ({ savedPlaces: [item, ...s.savedPlaces] }));
-  syncCall((a) => a.createSavedPlace(place, item.alias), {
+  // 서버에는 사용자가 직접 정한 별칭만 보낸다. 카카오 장소명은 서버 DB 에 저장할 수 없어서
+  // 서버가 행안부 건물명·도로명주소로 별칭을 정한다.
+  syncCall((a) => a.createSavedPlace(place, alias ? alias.slice(0, 30) : undefined), {
     onSuccess: (saved) => set((s) => ({ savedPlaces: s.savedPlaces.map((p) => (p.id === item.id ? saved : p)) })),
     rollback: () => set((s) => ({ savedPlaces: s.savedPlaces.filter((p) => p.id !== item.id) })),
   });
@@ -273,7 +275,8 @@ export function saveRoute({ origin, destination, route, name }) {
     createdAt: new Date().toISOString(),
   };
   set((s) => ({ savedRoutes: [item, ...s.savedRoutes] }));
-  syncCall((a) => a.createSavedRoute({ name: item.name, origin, destination, route }), {
+  // 이름은 사용자가 정했을 때만 보낸다 (기본 이름은 서버가 행안부 건물명·주소로 만든다)
+  syncCall((a) => a.createSavedRoute({ name: name ? name.slice(0, 30) : undefined, origin, destination, route }), {
     onSuccess: (saved) =>
       set((s) => ({ savedRoutes: s.savedRoutes.map((r) => (r.id === item.id ? { ...saved, sections: item.sections } : r)) })),
     rollback: () => set((s) => ({ savedRoutes: s.savedRoutes.filter((r) => r.id !== item.id) })),

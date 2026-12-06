@@ -1,5 +1,6 @@
 "use client";
 
+import MapAttribution from "@/components/common/map-attribution";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { splitPathBySections } from "@/lib/geo";
 import { slopeOf } from "@/lib/slope";
@@ -94,7 +95,12 @@ function KakaoRouteMap({ origin, destination, routes, selectedId }) {
   }, [origin, destination, routes, selectedId]);
 
   if (failed) return <PreviewMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />;
-  return <div ref={box} className="absolute inset-0" role="region" aria-label="경로 지도" />;
+  return (
+    <>
+      <div ref={box} className="absolute inset-0" role="region" aria-label="경로 지도" />
+      <MapAttribution />
+    </>
+  );
 }
 
 /** 지도 키 없이 보는 미리보기 지도 */
