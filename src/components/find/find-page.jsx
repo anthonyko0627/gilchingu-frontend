@@ -137,7 +137,7 @@ export default function FindPage() {
                   onClear={clearOrigin}
                   near={origin ?? destination ?? SEARCH_CENTER}
                   saved={savedPlaces}
-                  leading={<span className="size-2.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
+                  leading={<Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />}
                 />
                 <PlaceSearch
                   kind="destination"
