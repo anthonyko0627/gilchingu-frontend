@@ -95,6 +95,14 @@ export default function FindPage() {
     );
   }
 
+  // 도착지를 지우면 결과도 지우고 처음 화면(저장한 장소·최근 경로)으로 돌아간다. 아직 오는 중인 응답은 버린다.
+  function clearDestination() {
+    lastRequest.current++;
+    setDestination(null);
+    setSelectedId(null);
+    setState({ status: "idle" });
+  }
+
   const routes = state.status === "done" ? state.data.routes : [];
   const selected = routes.find((r) => r.id === selectedId);
 
@@ -121,7 +129,7 @@ export default function FindPage() {
                   <LocateFixed size={20} aria-hidden="true" />
                 </Button>
               </div>
-              <PlaceSearch value={destination} onSelect={setDestination} near={origin} />
+              <PlaceSearch value={destination} onSelect={setDestination} onClear={clearDestination} near={origin} />
             </div>
             <Button
               variant="outline"
@@ -200,17 +208,28 @@ export default function FindPage() {
 }
 
 /** 도착지 검색: 입력하면 아래로 결과 목록이 열린다 (키보드 위·아래·Enter 가능) */
-function PlaceSearch({ value, onSelect, near }) {
+function PlaceSearch({ value, onSelect, onClear, near }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [status, setStatus] = useState("idle");
   const timer = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     if (value) setQuery(value.name);
   }, [value]);
+
+  function clear() {
+    clearTimeout(timer.current);
+    setQuery("");
+    setItems([]);
+    setStatus("idle");
+    setOpen(false);
+    onClear();
+    inputRef.current?.focus();
+  }
 
   function onChange(e) {
     const q = e.target.value;
@@ -263,6 +282,7 @@ function PlaceSearch({ value, onSelect, near }) {
       <div className="flex h-12 items-center gap-2 rounded-lg border border-zinc-200 bg-white pl-3 pr-1 shadow-xs focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/30">
         <Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />
         <input
+          ref={inputRef}
           role="combobox"
           aria-expanded={open && status !== "idle"}
           aria-controls="place-results"
@@ -276,7 +296,7 @@ function PlaceSearch({ value, onSelect, near }) {
           className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-zinc-400 focus-visible:outline-none"
         />
         {query && (
-          <Button variant="ghost" size="icon" aria-label="검색어 지우기" onClick={() => { setQuery(""); setItems([]); setStatus("idle"); }}>
+          <Button variant="ghost" size="icon" aria-label="도착지 지우기" onClick={clear}>
             <X size={18} aria-hidden="true" />
           </Button>
         )}
