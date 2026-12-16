@@ -2,7 +2,8 @@
  * 백엔드 없이 화면을 확인할 때 쓰는 가짜 데이터 (안양시 평촌 일대).
  * 실제 서버 응답(RouteSearchResponse)과 같은 모양이다.
  */
-export const DEFAULT_ORIGIN = { name: "현재 위치", lat: 37.3943, lng: 126.9568 };
+/** 장소 검색 결과를 가까운 순으로 정렬하고, 출발지가 없을 때 지도를 보여줄 기준점 (안양시청). 사용자 위치가 아니다. */
+export const SEARCH_CENTER = { lat: 37.3943, lng: 126.9568 };
 
 export const mockPlaces = [
   { id: "1", name: "평촌중앙공원", category: "공원", roadAddress: "경기 안양시 동안구 평촌대로 지하 223", lat: 37.3895, lng: 126.9622, distanceM: 700 },

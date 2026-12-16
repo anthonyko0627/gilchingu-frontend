@@ -5,7 +5,7 @@ import Link from "next/link";
 import * as Select from "@radix-ui/react-select";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowUpDown, Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, House, Info, LocateFixed, MapPin,
+  ArrowUpDown, Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, House, Info, MapPin,
   Search, SlidersHorizontal, TriangleAlert, WifiOff, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,8 @@ import RouteMap from "@/components/find/route-map";
 import Onboarding from "@/components/onboarding";
 import StorageNote from "@/components/common/storage-note";
 import { ApiError, searchPlaces, searchRoutes } from "@/lib/api";
-import { DEFAULT_ORIGIN } from "@/lib/mock";
+import { SEARCH_CENTER } from "@/lib/mock";
+import { canSearchRoute, originFromRecent, shouldShowSaved } from "@/lib/place-picker.mjs";
 import { placeFromParams } from "@/lib/route-link";
 import { useOnline } from "@/lib/network";
 import { SLOPE_LEVELS } from "@/lib/slope";
@@ -31,12 +32,13 @@ export default function FindPage() {
   const onboarded = useStore((s) => s.onboarded);
   const storedCondition = useStore((s) => s.condition);
   const [panelOpen, setPanelOpen] = useState(true);
-  const [origin, setOrigin] = useState(DEFAULT_ORIGIN);
+  const savedPlaces = useStore((s) => s.savedPlaces);
+  // 출발지는 사용자가 검색하거나 저장한 장소에서 고른다 (기기 위치는 쓰지 않음)
+  const [origin, setOrigin] = useState(null);
   const [destination, setDestination] = useState(null);
   const [condition, setCondition] = useState(storedCondition);
   const [state, setState] = useState({ status: "idle" }); // idle | loading | done | error
   const [selectedId, setSelectedId] = useState(null);
-  const [notice, setNotice] = useState("");
 
   // 저장해 둔 이동 조건으로 시작한다 (브라우저에서 저장 데이터를 읽은 뒤, 그리고 마이페이지·온보딩에서 바뀌었을 때)
   useEffect(() => {
@@ -69,39 +71,31 @@ export default function FindPage() {
   }, []);
 
   useEffect(() => {
-    if (destination && hydrated) runSearch(destination, condition, origin);
+    if (canSearchRoute(origin, destination) && hydrated) runSearch(destination, condition, origin);
   }, [destination, condition, origin, runSearch, hydrated]);
 
   // 인터넷이 끊겨서 못 찾았으면, 다시 연결되는 순간 자동으로 다시 찾는다
   const online = useOnline();
   const failedByNetwork = state.status === "error" && ["OFFLINE", "NETWORK"].includes(state.error.code);
   useEffect(() => {
-    if (online && failedByNetwork && destination) runSearch(destination, condition, origin);
+    if (online && failedByNetwork && canSearchRoute(origin, destination)) runSearch(destination, condition, origin);
     // 연결 상태가 바뀔 때만 다시 시도한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online]);
 
-  function locate() {
-    if (!navigator.geolocation) {
-      setNotice("이 기기에서는 위치를 확인할 수 없어요.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setOrigin({ name: "현재 위치", lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setNotice("");
-      },
-      () => setNotice("위치 권한이 꺼져 있어요. 휴대폰 설정에서 위치 권한을 켜면 현재 위치에서 출발해요."),
-      { enableHighAccuracy: true, timeout: 8000 },
-    );
-  }
-
-  // 도착지를 지우면 결과도 지우고 처음 화면(저장한 장소·최근 경로)으로 돌아간다. 아직 오는 중인 응답은 버린다.
-  function clearDestination() {
+  // 출발지나 도착지를 지우면 결과도 지우고 처음 화면으로 돌아간다. 아직 오는 중인 응답은 버린다. 남은 쪽은 그대로 둔다.
+  function clearResults() {
     lastRequest.current++;
-    setDestination(null);
     setSelectedId(null);
     setState({ status: "idle" });
+  }
+  function clearOrigin() {
+    setOrigin(null);
+    clearResults();
+  }
+  function clearDestination() {
+    setDestination(null);
+    clearResults();
   }
 
   // 휴대폰: 경로를 찾으면 지도 아래 결과가 화면 밖에 있을 수 있어서 결과 쪽으로 스크롤한다
@@ -140,13 +134,10 @@ export default function FindPage() {
                   label="출발지"
                   value={origin}
                   onSelect={setOrigin}
-                  near={origin}
+                  onClear={clearOrigin}
+                  near={origin ?? destination ?? SEARCH_CENTER}
+                  saved={savedPlaces}
                   leading={<span className="size-2.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
-                  trailing={
-                    <Button variant="ghost" size="icon" onClick={locate} aria-label="현재 위치로 출발지 정하기">
-                      <LocateFixed size={20} aria-hidden="true" />
-                    </Button>
-                  }
                 />
                 <PlaceSearch
                   kind="destination"
@@ -154,7 +145,8 @@ export default function FindPage() {
                   value={destination}
                   onSelect={setDestination}
                   onClear={clearDestination}
-                  near={origin}
+                  near={origin ?? SEARCH_CENTER}
+                  saved={savedPlaces}
                   leading={<Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />}
                 />
               </div>
@@ -162,7 +154,7 @@ export default function FindPage() {
                 variant="outline"
                 className="h-auto w-11 px-0"
                 aria-label="출발지와 도착지 바꾸기"
-                disabled={!destination}
+                disabled={!origin && !destination}
                 onClick={() => {
                   const o = origin;
                   setOrigin(destination);
@@ -173,10 +165,10 @@ export default function FindPage() {
               </Button>
             </div>
 
-            {notice && (
+            {destination && !origin && (
               <p role="status" className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700">
                 <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-                {notice}
+                출발지를 정하면 길을 찾아요. 칸을 누르면 저장한 장소에서 고를 수 있어요.
               </p>
             )}
 
@@ -188,7 +180,7 @@ export default function FindPage() {
               <IdleContent
                 onPick={setDestination}
                 onPickRoute={(r) => {
-                  setOrigin(r.origin.name === "현재 위치" ? origin : r.origin);
+                  setOrigin(originFromRecent(r.origin, origin));
                   setDestination(r.destination);
                 }}
               />
@@ -260,9 +252,10 @@ function OnboardingDialog() {
 
 /**
  * 출발지·도착지 검색: 입력하면 아래로 결과 목록이 열린다 (키보드 위·아래·Enter 가능).
+ * 칸을 눌렀는데 아직 입력한 글자가 없으면(또는 고른 장소 이름 그대로면) 저장한 장소 목록을 먼저 보여준다.
  * 고르지 않고 칸을 벗어나면 지금 정해진 장소 이름으로 되돌린다.
  */
-function PlaceSearch({ kind, label, value, onSelect, onClear, near, leading, trailing }) {
+function PlaceSearch({ kind, label, value, onSelect, onClear, near, saved = [], leading }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
@@ -270,13 +263,24 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, leading, tra
   const [status, setStatus] = useState("idle");
   const timer = useRef(null);
   const inputRef = useRef(null);
+  const latestQuery = useRef(""); // 늦게 온 검색 응답이 지금 입력과 다르면 버린다
 
+  // 바깥에서 장소가 바뀌면(바꾸기 버튼 포함) 칸도 맞춘다. 비워지면 글자와 지난 검색 결과도 지운다.
   useEffect(() => {
-    if (value) setQuery(value.name);
+    if (value) {
+      setQuery(value.name);
+    } else {
+      clearTimeout(timer.current);
+      latestQuery.current = "";
+      setQuery("");
+      setItems([]);
+      setStatus("idle");
+    }
   }, [value]);
 
   function clear() {
     clearTimeout(timer.current);
+    latestQuery.current = "";
     setQuery("");
     setItems([]);
     setStatus("idle");
@@ -297,6 +301,7 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, leading, tra
     setOpen(true);
     setActive(-1);
     clearTimeout(timer.current);
+    latestQuery.current = q;
     if (!q.trim()) {
       setItems([]);
       setStatus("idle");
@@ -306,9 +311,11 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, leading, tra
     timer.current = setTimeout(async () => {
       try {
         const result = await searchPlaces(q, near);
+        if (latestQuery.current !== q) return;
         setItems(result);
         setStatus(result.length ? "done" : "empty");
       } catch (err) {
+        if (latestQuery.current !== q) return;
         setItems([]);
         setStatus(err.code === "OFFLINE" ? "offline" : err.code === "NETWORK" ? "network" : "error");
       }
@@ -316,24 +323,38 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, leading, tra
   }
 
   function choose(item) {
+    if (!item) return;
     onSelect(item);
     setQuery(item.name);
     setOpen(false);
+    setActive(-1);
   }
 
+  // 지금 보이는 목록: 저장한 장소, 또는 (고른 장소와 다른 글자를 입력했을 때) 검색 결과
+  const showSaved = open && shouldShowSaved({ query, value, savedCount: saved.length });
+  const showSearch = open && !showSaved && status !== "idle" && query !== value?.name;
+  const list = showSaved ? saved : showSearch && status === "done" ? items : [];
+
   function onKeyDown(e) {
-    if (!open || !items.length) return;
+    // 목록을 닫은 뒤에도 ↓ 로 다시 연다
+    if (!open && e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      return;
+    }
+    if (!list.length) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((i) => (i + 1) % items.length);
+      setActive((i) => (i + 1) % list.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((i) => (i <= 0 ? items.length - 1 : i - 1));
+      setActive((i) => (i <= 0 ? list.length - 1 : i - 1));
     } else if (e.key === "Enter" && active >= 0) {
       e.preventDefault();
-      choose(items[active]);
+      choose(list[active]);
     } else if (e.key === "Escape") {
       setOpen(false);
+      setActive(-1);
     }
   }
 
@@ -344,7 +365,7 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, leading, tra
         <input
           ref={inputRef}
           role="combobox"
-          aria-expanded={open && status !== "idle"}
+          aria-expanded={showSaved || showSearch}
           aria-controls={`${kind}-results`}
           aria-activedescendant={active >= 0 ? `${kind}-${active}` : undefined}
           aria-label={`${label} 검색`}
@@ -354,20 +375,49 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, leading, tra
           onKeyDown={onKeyDown}
           onFocus={(e) => {
             e.target.select();
-            if (query && query !== value?.name) setOpen(true);
+            setOpen(true);
+            setActive(-1);
           }}
           onBlur={onBlur}
+          // 이미 포커스가 있는 칸을 다시 눌러도 목록을 연다 (고른 뒤 다른 곳으로 바꾸기)
+          onClick={() => setOpen(true)}
           className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-zinc-400 focus-visible:outline-none"
         />
-        {/* 도착지는 언제든 지울 수 있고, 출발지는 다른 곳을 입력하는 중에만 지우기 버튼을 보여준다 (출발지는 비워 둘 수 없음) */}
-        {query && (onClear || query !== value?.name) && (
+        {/* 출발지·도착지 모두 언제든 지울 수 있다 */}
+        {query && (
           <Button variant="ghost" size="icon" aria-label={`${label} 지우기`} onMouseDown={(e) => e.preventDefault()} onClick={clear}>
             <X size={18} aria-hidden="true" />
           </Button>
         )}
-        {trailing}
       </div>
-      {open && status !== "idle" && (
+      {showSaved && (
+        <div className="absolute inset-x-0 top-[calc(100%+6px)] z-20 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg">
+          <p className="px-4 pt-3 pb-1 text-[0.8125rem] font-semibold text-zinc-500" id={`${kind}-saved-title`}>저장한 장소</p>
+          <ul id={`${kind}-results`} role="listbox" aria-labelledby={`${kind}-saved-title`} className="max-h-80 overflow-y-auto pb-1">
+            {saved.map((p, i) => {
+              const Icon = /집/.test(p.alias ?? "") ? House : MapPin;
+              return (
+                <li
+                  key={p.id}
+                  id={`${kind}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => choose(p)}
+                  className={cn("flex cursor-pointer items-center gap-3 px-4 py-2.5", i === active ? "bg-brand-soft" : "hover:bg-zinc-50")}
+                >
+                  <Icon size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[0.9375rem] font-semibold">{p.alias || p.name}</span>
+                    {p.roadAddress && <span className="truncate text-[0.8125rem] text-zinc-500">{p.roadAddress}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {showSearch && (
         <div className="absolute inset-x-0 top-[calc(100%+6px)] z-20 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg">
           {status === "loading" && <p className="p-4 text-sm text-zinc-500">찾는 중…</p>}
           {status === "empty" && (
