@@ -22,15 +22,15 @@ export const isBlocked = (b) => b.available === false;
  * 이동장벽 위치 지도. 카카오 키가 있으면 카카오 지도, 없으면 미리보기 지도.
  * barriers: 지도에 표시할 곳 (목록에 보이는 곳과 같게). area: 처음·종류를 바꿀 때 한눈에 보이게 맞출 전체 범위.
  * 표시를 누르면 목록에서 그 항목을 고른다.
- * 카카오 지도는 사용자가 지도를 움직이거나 확대·축소하면 onViewChange({ center, bounds }) 로 보이는 범위를 알려 준다
- * (목록은 이 범위 안의 장벽만, 가운데에서 가까운 순으로 보여준다). focus 장소를 주면 그곳으로 지도를 옮긴다.
+ * 카카오 지도는 움직임이 끝날 때마다 onViewChange({ center, bounds, byUser }) 로 보이는 범위를 알려 준다
+ * (byUser: 사용자가 직접 움직였는지). focus 장소를 주면 그 장소와 가장 가까운 nearCount 곳이 보이게 맞춘다.
  */
-export default function BarrierMap({ barriers, area = barriers, selectedId, onSelect, focus, onViewChange }) {
+export default function BarrierMap({ barriers, area = barriers, selectedId, onSelect, focus, nearCount = 5, onViewChange }) {
   // 출처 표시는 카카오 지도·미리보기 지도 모두에
   return (
     <>
       {KAKAO_KEY ? (
-        <KakaoBarrierMap barriers={barriers} area={area} selectedId={selectedId} onSelect={onSelect} focus={focus} onViewChange={onViewChange} />
+        <KakaoBarrierMap barriers={barriers} area={area} selectedId={selectedId} onSelect={onSelect} focus={focus} nearCount={nearCount} onViewChange={onViewChange} />
       ) : (
         <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
       )}
@@ -39,11 +39,12 @@ export default function BarrierMap({ barriers, area = barriers, selectedId, onSe
   );
 }
 
-function KakaoBarrierMap({ barriers, area, selectedId, onSelect, focus, onViewChange }) {
+function KakaoBarrierMap({ barriers, area, selectedId, onSelect, focus, nearCount, onViewChange }) {
   const box = useRef(null);
   const map = useRef(null);
   const drawn = useRef([]);
   const quietMove = useRef(false); // 항목을 골라서 지도를 옮길 때는 목록 순서를 바꾸지 않는다
+  const programmatic = useRef(false); // 코드로 지도를 맞춘 움직임 (사용자가 움직인 게 아님)
   const [kakao, setKakao] = useState(null);
   const [failed, setFailed] = useState(false);
   const report = useRef(onViewChange);
@@ -61,7 +62,8 @@ function KakaoBarrierMap({ barriers, area, selectedId, onSelect, focus, onViewCh
             quietMove.current = false;
             return;
           }
-          report.current?.(viewOf(map.current));
+          report.current?.({ ...viewOf(map.current), byUser: !programmatic.current });
+          programmatic.current = false;
         });
         setKakao(k);
       })
@@ -94,16 +96,25 @@ function KakaoBarrierMap({ barriers, area, selectedId, onSelect, focus, onViewCh
     if (!kakao || focus || !area.length) return;
     const bounds = new kakao.maps.LatLngBounds();
     area.forEach((b) => bounds.extend(new kakao.maps.LatLng(b.lat, b.lng)));
+    programmatic.current = true;
     map.current.setBounds(bounds, 30, 30, 30, 30);
     // focus 는 장소를 고를 때만 따로 처리한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kakao, area]);
 
-  // 장소를 고르면 그 근처로 옮긴다 (걸어서 둘러볼 만한 축척)
+  // 장소를 고르면 그 장소와 가장 가까운 몇 곳(nearCount)이 함께 보이게 지도를 맞춘다
   useEffect(() => {
     if (!kakao || !focus) return;
-    map.current.setLevel(4);
-    map.current.setCenter(new kakao.maps.LatLng(focus.lat, focus.lng));
+    const near = [...area]
+      .sort((a, b) => Math.hypot(a.lat - focus.lat, a.lng - focus.lng) - Math.hypot(b.lat - focus.lat, b.lng - focus.lng))
+      .slice(0, nearCount);
+    const bounds = new kakao.maps.LatLngBounds();
+    bounds.extend(new kakao.maps.LatLng(focus.lat, focus.lng));
+    near.forEach((b) => bounds.extend(new kakao.maps.LatLng(b.lat, b.lng)));
+    programmatic.current = true;
+    map.current.setBounds(bounds, 40, 40, 40, 40);
+    // 장소를 고를 때만 맞춘다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kakao, focus]);
 
   // 항목을 고르면 그 표시가 보이게 옮긴다 (목록 순서는 그대로)

@@ -40,7 +40,12 @@ export default function InfoPage() {
   const [attempt, setAttempt] = useState(0);
   const [visible, setVisible] = useState(INITIAL);
   const [place, setPlace] = useState(null); // 고른 장소: 지도를 그 근처로 옮기고, 그곳에서 가까운 순
-  const [view, setView] = useState(null); // 카카오 지도에 지금 보이는 범위 { center, bounds }
+  const [view, setView] = useState(null); // 카카오 지도에 지금 보이는 범위 { center, bounds, byUser }
+  const [fromPlace, setFromPlace] = useState(false); // 고른 장소에서 거리를 잴지 (사용자가 지도를 직접 움직이면 지도 가운데로)
+  const onViewChange = useCallback((v) => {
+    setView(v);
+    if (v.byUser) setFromPlace(false);
+  }, []);
   const myLevel = useStore((s) => s.condition.maxSlopeLevel);
   const onboarded = useStore((s) => s.onboarded);
 
@@ -72,13 +77,12 @@ export default function InfoPage() {
 
   // 지도에는 고른 종류 전체를 표시하고, 목록에는 지도에 보이는 범위 안의 곳만 기준점에서 가까운 순으로 보여준다
   const filtered = useMemo(() => (barriers || []).filter((b) => filter === "ALL" || b.type === filter), [barriers, filter]);
-  const origin = view?.center ?? place ?? AREA_CENTER;
+  const origin = (fromPlace && place) || view?.center || place || AREA_CENTER;
   const shown = (view ? filtered.filter((b) => inBounds(b, view.bounds)) : filtered)
     .map((b) => ({ ...b, distanceM: distanceM(origin, b) }))
     .sort((a, b) => a.distanceM - b.distanceM);
   const listed = shown.slice(0, visible);
-  // 기준점 이름: 고른 장소에서 지도를 거의 안 움직였으면 그 장소, 아니면 지도 가운데
-  const originLabel = place && distanceM(origin, place) < 50 ? `${place.name} 근처` : view ? "지도 가운데" : AREA_CENTER.name;
+  const originLabel = origin === place ? `${place.name} 근처` : view ? "지도 가운데" : AREA_CENTER.name;
 
   // 거르기·장소·지도 범위가 바뀌면 목록을 처음 개수로 되돌린다
   useEffect(() => {
@@ -199,7 +203,7 @@ export default function InfoPage() {
             ))}
           </div>
 
-          <NearPlace value={place} onChange={(p) => { setPlace(p); setSelectedId(null); }} />
+          <NearPlace value={place} onChange={(p) => { setPlace(p); setFromPlace(!!p); setSelectedId(null); }} />
           {/* 거르기·검색 결과 개수만 스크린리더에 알린다 (목록 전체를 다시 읽지 않게) */}
           <p role="status" className="sr-only">
             {barriers === null || loadError ? "" : `${view ? "지도에 보이는 " : ""}이동장벽 ${shown.length}곳`}
@@ -208,7 +212,7 @@ export default function InfoPage() {
           <div className="flex flex-col gap-2">
             <div className="relative aspect-[20/9] overflow-hidden rounded-xl border border-zinc-200 bg-[#ebe8f1]">
               {barriers !== null && filtered.length > 0 && (
-                <BarrierMap barriers={listed} area={filtered} selectedId={selectedId} onSelect={selectFromMap} focus={place} onViewChange={setView} />
+                <BarrierMap barriers={listed} area={filtered} selectedId={selectedId} onSelect={selectFromMap} focus={place} nearCount={INITIAL} onViewChange={onViewChange} />
               )}
             </div>
             <BarrierLegend />
