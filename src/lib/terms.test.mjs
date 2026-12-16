@@ -39,3 +39,14 @@ test("기기 위치는 수집하지 않는다고 적고, 위치 관련 옛 문�
 });
 
 test("시행일", () => assert.equal(TERMS_VERSION.effectiveDate, "2026-12-17"));
+
+test("외부로 보내는 정보를 줄여 말하지 않는다 (검토 지적)", () => {
+  const text = all(privacy);
+  assert.ok(!text.includes("만 보내요"), "'~만 보내요' 처럼 범위를 좁혀 말하지 않는다");
+  assert.ok(text.includes("카카오 지도"), "지도는 브라우저가 카카오에 직접 접속");
+  assert.ok(text.includes("접속 IP"), "지도·로그인 서버에 IP 가 전달됨");
+  assert.ok(text.includes("장소 이름"), "T맵·행안부에 장소 이름도 감");
+  assert.ok(text.includes("sessionStorage"), "가입 중 로그인 정보는 sessionStorage");
+  assert.ok(text.includes("가입하면"), "로그인 전 저장한 것은 가입할 때 계정으로 옮김");
+  assert.ok(text.includes("이용 기록"), "가입·동의 시각 등 서비스 이용 기록");
+});
