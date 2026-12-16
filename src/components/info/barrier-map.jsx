@@ -20,14 +20,16 @@ export const isBlocked = (b) => b.available === false;
 
 /**
  * 이동장벽 위치 지도. 카카오 키가 있으면 카카오 지도, 없으면 미리보기 지도.
- * 표시는 아래 목록과 같은 내용이고, 표시를 누르면 목록에서 그 항목을 고른다.
+ * 표시를 누르면 목록에서 그 항목을 고른다.
+ * 카카오 지도는 사용자가 지도를 움직이거나 확대·축소하면 onViewChange({ center, bounds }) 로 보이는 범위를 알려 준다
+ * (목록은 이 범위 안의 장벽만, 가운데에서 가까운 순으로 보여준다). focus 장소를 주면 그곳으로 지도를 옮긴다.
  */
-export default function BarrierMap({ barriers, selectedId, onSelect }) {
+export default function BarrierMap({ barriers, selectedId, onSelect, focus, onViewChange }) {
   // 출처 표시는 카카오 지도·미리보기 지도 모두에
   return (
     <>
       {KAKAO_KEY ? (
-        <KakaoBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
+        <KakaoBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} focus={focus} onViewChange={onViewChange} />
       ) : (
         <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
       )}
@@ -36,50 +38,100 @@ export default function BarrierMap({ barriers, selectedId, onSelect }) {
   );
 }
 
-function KakaoBarrierMap({ barriers, selectedId, onSelect }) {
+function KakaoBarrierMap({ barriers, selectedId, onSelect, focus, onViewChange }) {
   const box = useRef(null);
   const map = useRef(null);
   const drawn = useRef([]);
+  const quietMove = useRef(false); // 항목을 골라서 지도를 옮길 때는 목록 순서를 바꾸지 않는다
+  const [kakao, setKakao] = useState(null);
   const [failed, setFailed] = useState(false);
+  const report = useRef(onViewChange);
+  report.current = onViewChange;
 
+  // 지도 만들기 (한 번): 사용자가 지도를 움직이거나 확대·축소를 마치면 보이는 범위를 알린다
   useEffect(() => {
     let alive = true;
     loadKakao()
-      .then((kakao) => {
-        if (!alive || !box.current) return;
-        if (!map.current) {
-          map.current = new kakao.maps.Map(box.current, { center: new kakao.maps.LatLng(37.3943, 126.9568), level: 6 });
-        }
-        drawn.current.forEach((m) => m.setMap(null));
-        drawn.current = [];
-        const bounds = new kakao.maps.LatLngBounds();
-        for (const b of barriers) {
-          const pos = new kakao.maps.LatLng(b.lat, b.lng);
-          const selected = b.id === selectedId;
-          const overlay = new kakao.maps.CustomOverlay({
-            map: map.current,
-            position: pos,
-            content: barrierMarkerElement(b, selected, () => onSelect(b.id)),
-            clickable: true,
-            xAnchor: 0.5,
-            yAnchor: 0.5,
-            zIndex: selected ? 3 : isBlocked(b) ? 2 : 1,
-          });
-          drawn.current.push(overlay);
-          bounds.extend(pos);
-        }
-        const selected = barriers.find((b) => b.id === selectedId);
-        if (selected) map.current.panTo(new kakao.maps.LatLng(selected.lat, selected.lng));
-        else if (barriers.length) map.current.setBounds(bounds, 30, 30, 30, 30);
+      .then((k) => {
+        if (!alive || !box.current || map.current) return;
+        map.current = new k.maps.Map(box.current, { center: new k.maps.LatLng(37.3943, 126.9568), level: 6 });
+        k.maps.event.addListener(map.current, "idle", () => {
+          if (quietMove.current) {
+            quietMove.current = false;
+            return;
+          }
+          report.current?.(viewOf(map.current));
+        });
+        setKakao(k);
       })
       .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
-  }, [barriers, selectedId, onSelect]);
+  }, []);
+
+  // 표시 그리기
+  useEffect(() => {
+    if (!kakao) return;
+    drawn.current.forEach((m) => m.setMap(null));
+    drawn.current = barriers.map((b) => {
+      const selected = b.id === selectedId;
+      return new kakao.maps.CustomOverlay({
+        map: map.current,
+        position: new kakao.maps.LatLng(b.lat, b.lng),
+        content: barrierMarkerElement(b, selected, () => onSelect(b.id)),
+        clickable: true,
+        xAnchor: 0.5,
+        yAnchor: 0.5,
+        zIndex: selected ? 3 : isBlocked(b) ? 2 : 1,
+      });
+    });
+  }, [kakao, barriers, selectedId, onSelect]);
+
+  // 종류 거르기가 바뀌면(장소를 고르지 않았을 때) 전체가 보이게 맞춘다
+  useEffect(() => {
+    if (!kakao || focus || !barriers.length) return;
+    const bounds = new kakao.maps.LatLngBounds();
+    barriers.forEach((b) => bounds.extend(new kakao.maps.LatLng(b.lat, b.lng)));
+    map.current.setBounds(bounds, 30, 30, 30, 30);
+    // focus 는 장소를 고를 때만 따로 처리한다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kakao, barriers]);
+
+  // 장소를 고르면 그 근처로 옮긴다 (걸어서 둘러볼 만한 축척)
+  useEffect(() => {
+    if (!kakao || !focus) return;
+    map.current.setLevel(4);
+    map.current.setCenter(new kakao.maps.LatLng(focus.lat, focus.lng));
+  }, [kakao, focus]);
+
+  // 항목을 고르면 그 표시가 보이게 옮긴다 (목록 순서는 그대로)
+  useEffect(() => {
+    if (!kakao || selectedId == null) return;
+    const b = barriers.find((x) => x.id === selectedId);
+    if (!b) return;
+    const pos = new kakao.maps.LatLng(b.lat, b.lng);
+    if (map.current.getBounds().contain(pos)) return;
+    quietMove.current = true;
+    map.current.panTo(pos);
+    // 고른 항목이 바뀔 때만 옮긴다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kakao, selectedId]);
 
   if (failed) return <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />;
   return <div ref={box} className="absolute inset-0" role="region" aria-label="이동장벽 위치 지도" />;
+}
+
+/** 카카오 지도의 지금 보이는 범위 */
+function viewOf(m) {
+  const b = m.getBounds();
+  const sw = b.getSouthWest();
+  const ne = b.getNorthEast();
+  const c = m.getCenter();
+  return {
+    center: { lat: c.getLat(), lng: c.getLng() },
+    bounds: { south: sw.getLat(), west: sw.getLng(), north: ne.getLat(), east: ne.getLng() },
+  };
 }
 
 /** 종류별 아이콘 SVG 문자열 (카카오 지도 위 HTML 표시용, 종류마다 한 번만 만든다) */
