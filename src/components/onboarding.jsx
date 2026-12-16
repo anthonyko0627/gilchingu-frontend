@@ -22,17 +22,18 @@ const STEPS = ["이동 방식", "경사 기준", "피할 것"];
  * 첫 실행 온보딩 3단계: 이동 방식 → 경사 기준 → 피할 것.
  * 마치면 이동 조건을 저장하고, 길 찾기 화면이 이 조건으로 시작한다.
  */
-export default function Onboarding({ onDone, allowSkip = true }) {
+export default function Onboarding({ onDone, allowSkip = true, focusOnMount = false }) {
   const saved = useStore();
   const [step, setStep] = useState(0);
   const [mobility, setMobility] = useState(saved.mobility);
   const [condition, setCondition] = useState(saved.onboarded ? saved.condition : DEFAULT_CONDITION);
   const headingRef = useRef(null);
 
-  // 단계가 바뀌면 제목으로 포커스를 옮겨서 스크린리더가 새 질문을 읽게 한다
+  // 단계가 바뀌면 제목으로 포커스를 옮겨서 스크린리더가 새 질문을 읽게 한다.
+  // 창으로 띄울 때(focusOnMount)는 처음 질문에도 포커스를 둔다.
   useEffect(() => {
-    if (step > 0) headingRef.current?.focus();
-  }, [step]);
+    if (step > 0 || focusOnMount) headingRef.current?.focus();
+  }, [step, focusOnMount]);
 
   function chooseMobility(m) {
     setMobility(m.value);
@@ -76,7 +77,7 @@ export default function Onboarding({ onDone, allowSkip = true }) {
       {step === 0 && (
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 flex flex-col gap-1">
-            <span className="text-2xl font-bold tracking-tight">어떻게 이동하세요?</span>
+            <span ref={headingRef} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">어떻게 이동하세요?</span>
             <span className="text-[0.9375rem] text-zinc-600">이동 방식에 맞춰 경사 기준을 먼저 골라 드릴게요.</span>
           </legend>
           <div className="grid grid-cols-2 gap-3">

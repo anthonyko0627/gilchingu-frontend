@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import * as Select from "@radix-ui/react-select";
 import { useSearchParams } from "next/navigation";
@@ -212,9 +212,7 @@ export default function FindPage() {
 
       {/* 첫 실행: 이동 조건 정하기 3단계 */}
       {hydrated && !onboarded && (
-        <div role="dialog" aria-modal="true" aria-label="이동 조건 정하기" className="fixed inset-0 z-50 overflow-y-auto bg-white">
-          <Onboarding />
-        </div>
+        <OnboardingDialog />
       )}
 
       {/* 지도 */}
@@ -233,6 +231,29 @@ export default function FindPage() {
         </button>
       </section>
     </main>
+  );
+}
+
+/**
+ * 첫 실행 온보딩 창. 브라우저 기본 <dialog> 의 showModal 을 써서 뒤 화면(헤더·메뉴·지도)을 자동으로 막고
+ * 키보드 포커스가 창 밖으로 나가지 않게 한다. Esc 로는 닫히지 않는다 (건너뛰기·완료로만 닫힘).
+ */
+function OnboardingDialog() {
+  const ref = useRef(null);
+  // 안쪽 Onboarding 이 첫 질문에 포커스를 두기 전에 창이 열려 있어야 해서 layout effect 로 연다
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && !el.open) el.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label="이동 조건 정하기"
+      onCancel={(e) => e.preventDefault()}
+      className="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-white p-0 text-zinc-900"
+    >
+      <Onboarding focusOnMount />
+    </dialog>
   );
 }
 
