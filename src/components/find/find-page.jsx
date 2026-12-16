@@ -22,6 +22,7 @@ import { SLOPE_LEVELS } from "@/lib/slope";
 import {
   addRecentRoute, isPlaceSaved, savePlace, saveRoute, useHydrated, useStore,
 } from "@/lib/store";
+import { rovingProps } from "@/lib/roving";
 import { cn, formatDateTime, formatDistance } from "@/lib/utils";
 
 export default function FindPage() {
@@ -590,46 +591,56 @@ function Results({ data, selectedId, onSelect, condition, onRelax }) {
           )}
         </div>
       )}
-      <h2 className="text-sm font-semibold text-zinc-700">추천 경로 {data.routes.length}개</h2>
-      {data.routes.map((r) => {
-        const selected = r.id === selectedId;
-        return (
-          <button
-            key={r.id}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onSelect(r.id)}
-            className={cn(
-              "flex flex-col gap-2.5 rounded-xl border p-4 text-left transition-colors",
-              selected ? "border-2 border-brand bg-brand-soft/60" : "border-zinc-200 bg-white hover:bg-zinc-50",
-            )}
-          >
-            <span className="flex items-center gap-2">
-              {r.recommended && <Badge variant="brand">추천</Badge>}
-              <span className="font-semibold">{r.label}</span>
-            </span>
-            <span className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold tracking-tight">{r.durationMin}분</span>
-              <span className="text-sm text-zinc-500">{formatDistance(r.distanceM)}</span>
-              <span className="ml-auto"><SlopeChip level={r.maxSlopeLevel} /></span>
-            </span>
-            <span className="flex flex-col gap-1.5">
-              <SlopeBar sections={r.sections} />
-              <ReliabilityLegend sections={r.sections} />
-            </span>
-            <span className="flex flex-wrap gap-1.5">
-              <Badge>최대 경사 {r.maxSlopeLevel}단계</Badge>
-              <Badge>{r.stairsCount ? `계단 ${r.stairsCount}곳` : "계단 없음"}</Badge>
-            </span>
-            {r.warnings.map((w) => (
-              <span key={w} className="flex items-center gap-1.5 text-sm font-semibold text-[#a3302a]">
-                <TriangleAlert size={16} aria-hidden="true" />
-                {w}
+      <h2 id="route-options-title" className="text-sm font-semibold text-zinc-700">추천 경로 {data.routes.length}개</h2>
+      {/* 여러 경로 중 하나를 고르는 묶음: radio 로 읽히고 방향키로 옮겨 다닐 수 있다 */}
+      <div role="radiogroup" aria-labelledby="route-options-title" className="flex flex-col gap-3">
+        {data.routes.map((r, i) => {
+          const selected = r.id === selectedId;
+          return (
+            <button
+              key={r.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              {...rovingProps({
+                index: i,
+                selectedIndex: data.routes.findIndex((x) => x.id === selectedId),
+                count: data.routes.length,
+                onSelect: (n) => onSelect(data.routes[n].id),
+              })}
+              onClick={() => onSelect(r.id)}
+              className={cn(
+                "flex flex-col gap-2.5 rounded-xl border p-4 text-left transition-colors",
+                selected ? "border-2 border-brand bg-brand-soft/60" : "border-zinc-200 bg-white hover:bg-zinc-50",
+              )}
+            >
+              <span className="flex items-center gap-2">
+                {r.recommended && <Badge variant="brand">추천</Badge>}
+                <span className="font-semibold">{r.label}</span>
               </span>
-            ))}
-          </button>
-        );
-      })}
+              <span className="flex items-baseline gap-2">
+                <span className="text-2xl font-bold tracking-tight">{r.durationMin}분</span>
+                <span className="text-sm text-zinc-500">{formatDistance(r.distanceM)}</span>
+                <span className="ml-auto"><SlopeChip level={r.maxSlopeLevel} /></span>
+              </span>
+              <span className="flex flex-col gap-1.5">
+                <SlopeBar sections={r.sections} />
+                <ReliabilityLegend sections={r.sections} />
+              </span>
+              <span className="flex flex-wrap gap-1.5">
+                <Badge>최대 경사 {r.maxSlopeLevel}단계</Badge>
+                <Badge>{r.stairsCount ? `계단 ${r.stairsCount}곳` : "계단 없음"}</Badge>
+              </span>
+              {r.warnings.map((w) => (
+                <span key={w} className="flex items-center gap-1.5 text-sm font-semibold text-[#a3302a]">
+                  <TriangleAlert size={16} aria-hidden="true" />
+                  {w}
+                </span>
+              ))}
+            </button>
+          );
+        })}
+      </div>
       <p className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-[0.8125rem] text-zinc-600">
         <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>
