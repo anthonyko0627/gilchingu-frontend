@@ -9,7 +9,7 @@ import { acceptTerms, getStoreState, signIn, signInWithAuth, syncFromServer, use
 import { importDeviceData, loginWithGoogle } from "@/lib/api";
 import { DEMO_SESSION, REAL_AUTH, clearPendingSignup, readPendingSignup } from "@/lib/auth";
 import { cn } from "@/lib/utils";
-import { TERMS } from "@/lib/terms";
+import { CONSENTS } from "@/lib/terms";
 
 /** 첫 로그인 약관 동의. 필수 3개에 동의해야 시작할 수 있다. */
 export default function SignupPage() {
@@ -17,8 +17,9 @@ export default function SignupPage() {
   const onboarded = useStore((s) => s.onboarded);
   const [agreed, setAgreed] = useState({});
   const [opened, setOpened] = useState(null);
-  const allChecked = TERMS.every((t) => agreed[t.id]);
-  const ready = TERMS.filter((t) => t.required).every((t) => agreed[t.id]);
+  const allChecked = CONSENTS.every((t) => agreed[t.id]);
+  const requiredCount = CONSENTS.filter((t) => t.required).length;
+  const ready = CONSENTS.filter((t) => t.required).every((t) => agreed[t.id]);
   // 로그인 화면에서 넘어온 구글 ID 토큰·프로필 (예시 계정 모드면 없음)
   const [pending, setPending] = useState(undefined); // undefined = 아직 읽는 중
   const [busy, setBusy] = useState(false);
@@ -96,12 +97,12 @@ export default function SignupPage() {
           <legend className="mb-2 text-sm font-semibold text-zinc-700">약관 동의</legend>
           <CheckRow
             checked={allChecked}
-            onChange={(v) => setAgreed(Object.fromEntries(TERMS.map((t) => [t.id, v])))}
+            onChange={(v) => setAgreed(Object.fromEntries(CONSENTS.map((t) => [t.id, v])))}
             label={<span className="text-base font-bold">전체 동의</span>}
             className="border-b border-zinc-200 pb-2"
           />
           <ul className="flex flex-col">
-            {TERMS.map((t) => (
+            {CONSENTS.map((t) => (
               <li key={t.id} id={`terms-${t.id}`} className="scroll-mt-20 border-b border-zinc-100 last:border-0">
                 <div className="flex items-center">
                   <CheckRow
@@ -130,10 +131,15 @@ export default function SignupPage() {
                 </div>
                 {opened === t.id && (
                   <p id={`terms-body-${t.id}`} className="mb-3 rounded-lg bg-zinc-50 p-3 text-[0.8125rem] leading-relaxed text-zinc-600">
-                    {t.body}{" "}
-                    <Link href={`/terms/${t.id}`} className="font-semibold text-brand-ink underline underline-offset-2">
-                      전문 보기
-                    </Link>
+                    {t.body}
+                    {t.docHref && (
+                      <>
+                        {" "}
+                        <Link href={t.docHref} className="font-semibold text-brand-ink underline underline-offset-2">
+                          전문 보기
+                        </Link>
+                      </>
+                    )}
                   </p>
                 )}
               </li>
@@ -153,7 +159,7 @@ export default function SignupPage() {
           </Button>
           <p id="signup-hint" className="flex items-center gap-1.5 text-[0.8125rem] text-zinc-500">
             <Info size={14} aria-hidden="true" />
-            {ready ? "필수 약관에 모두 동의했어요." : "[필수] 약관 3개에 동의하면 시작할 수 있어요."}
+            {ready ? "필수 약관에 모두 동의했어요." : `[필수] 항목 ${requiredCount}개에 동의하면 시작할 수 있어요.`}
           </p>
         </div>
       </section>
