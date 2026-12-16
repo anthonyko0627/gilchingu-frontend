@@ -297,4 +297,4 @@ npm run build    # 배포용 빌드 확인
 - `/terms/privacy` 를 정식 개인정보처리방침으로: 처리 목적·항목·보유·파기·제3자 제공·위탁·국외 이전(Oracle·TiDB 도쿄, Vercel·Google 미국)·권리·안전 조치·자동 수집 장치(localStorage, 쿠키·분석 도구 없음)·만 14세 미만·보호책임자(KoKyeongwan, gilchingu2@gmail.com)·권익침해 구제·변경. 시행일은 운영 배포일
 - 가입 동의: [필수] 만 14세 이상 · 서비스 이용약관 · 개인정보 수집·이용 동의, [선택] 알림. 위치기반서비스 이용약관은 기기 위치를 쓰지 않게 되어 삭제
 - 약관 데이터를 `CONSENTS`(가입 동의)와 `DOCUMENTS`(공개 문서)로 나눔. 문구가 사실과 맞는지 `node --test src/lib/terms.test.mjs`
-- 게시 전 확인할 것: T맵 API 제공 회사 정식 명칭, Oracle·Google 문의 양식 주소, 구제 기관 사이트 주소
+- 게시 전 확인할 것: 개인정보분쟁조정위원회(kopico.go.kr → privacy.go.kr 로 바뀌었을 수 있음)·경찰청(ecrm.police.go.kr / cyberbureau.police.go.kr) 사이트 주소

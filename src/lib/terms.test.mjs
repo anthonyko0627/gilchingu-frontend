@@ -50,3 +50,10 @@ test("외부로 보내는 정보를 줄여 말하지 않는다 (검토 지적)",
   assert.ok(text.includes("가입하면"), "로그인 전 저장한 것은 가입할 때 계정으로 옮김");
   assert.ok(text.includes("이용 기록"), "가입·동의 시각 등 서비스 이용 기록");
 });
+
+test("확인된 회사 정보와 문의처", () => {
+  const text = all(privacy);
+  assert.ok(text.includes("티맵모빌리티 주식회사"));
+  assert.ok(text.includes("support.google.com/policies/contact/general_privacy_form"));
+  assert.ok(text.includes("oracle.com/legal/privacy/rights"));
+});

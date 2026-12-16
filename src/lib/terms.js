@@ -88,17 +88,17 @@ export const DOCUMENTS = [
           "· Google: Google 계정 로그인 (이용자 브라우저가 Google 로그인 서버에 직접 접속해 접속 IP 등이 전달돼요)\n" +
           "· 카카오: 장소 검색 (검색어와 검색 기준 좌표를 보내요)\n" +
           "· 카카오 지도: 지도 표시 (이용자 브라우저가 카카오 지도 서버에 직접 접속해 접속 IP, 브라우저 정보, 보고 있는 지도 영역이 전달돼요)\n" +
-          "· T맵(TMAP): 도보 경로 계산 (출발지·도착지 좌표와 장소 이름을 보내요)\n" +
+          "· T맵(TMAP, 티맵모빌리티 주식회사): 도보 경로 계산 (출발지·도착지 좌표와 장소 이름을 보내요)\n" +
           "· 행정안전부 도로명주소 API: 저장하는 장소·경로의 주소를 표준 도로명주소로 바꾸기 (주소를, 주소가 없으면 장소 이름을 보내요)\n" +
           "· Oracle Cloud, TiDB Cloud, Vercel: 서버·데이터베이스·화면 운영 (아래 국외 이전 참고)",
       ],
       [
         "개인정보의 국외 이전",
         "서비스 운영을 위해 개인정보를 아래와 같이 국외에서 보관·처리해요. 서비스를 쓸 때 네트워크로 옮겨지고, 회원 탈퇴 시까지(사진은 지울 때까지) 보관해요.\n" +
-          "· Oracle Corporation (Oracle Cloud): 서버와 제보 사진 저장 · 일본(도쿄) · 회원 정보와 이용 중 생기는 정보 전부 · 문의: oracle.com 개인정보 처리방침의 Global Data Protection Officer 문의 양식\n" +
+          "· Oracle Corporation (Oracle Cloud): 서버와 제보 사진 저장 · 일본(도쿄) · 회원 정보와 이용 중 생기는 정보 전부 · 문의: www.oracle.com/legal/privacy/rights/ 의 문의 양식(Global Data Protection Officer)\n" +
           "· PingCAP (TiDB Cloud, AWS 도쿄 리전): 데이터베이스 · 일본(도쿄) · 회원 정보와 이용 중 생기는 정보 전부 · 문의: privacy@pingcap.com\n" +
           "· Vercel Inc.: 화면(웹사이트) 배포 · 미국 회사, 전 세계 네트워크 · 접속 기록 · 문의: privacy@vercel.com\n" +
-          "· Google LLC: 로그인 · 미국 · Google 계정 고유 번호, 이름, 이메일 · 문의: policies.google.com 개인정보처리방침의 문의 안내\n" +
+          "· Google LLC: 로그인 · 미국 · Google 계정 고유 번호, 이름, 이메일 · 문의: support.google.com/policies/contact/general_privacy_form\n" +
           "국외 이전을 원하지 않으면 가입하지 않거나 탈퇴할 수 있어요. 이 경우 로그인이 필요한 기능(저장, 제보)은 쓸 수 없지만 길 찾기는 쓸 수 있어요.",
       ],
       ["이용자의 권리와 행사 방법", `마이페이지에서 언제든 내 정보와 저장한 내용을 보고, 고치고, 지울 수 있고, 회원 탈퇴로 처리 정지와 삭제를 요청할 수 있어요. 그 밖의 요청은 개인정보 보호책임자(${CONTACT_EMAIL})에게 보내 주시면 늦지 않게 처리하고 결과를 알려드려요.`],
