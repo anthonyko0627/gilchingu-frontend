@@ -12,6 +12,7 @@ import { Card, EmptyState, Field, inputClass } from "@/components/ui/field";
 import { BARRIER_TYPES, REPORT_STATUS, REPORT_TO_BARRIER, REPORT_TYPE_SHORT } from "@/lib/barrier";
 import { SAMPLE_REPORTS } from "@/lib/mock";
 import { updateReportStatus, useHydrated, useStore } from "@/lib/store";
+import { rovingProps } from "@/lib/roving";
 import { cn, formatDateTime } from "@/lib/utils";
 import { SlopeChip } from "@/components/slope-bar";
 import { levelOfPercent } from "@/lib/slope";
@@ -141,12 +142,22 @@ export default function AdminPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Card className="min-w-0 gap-4 overflow-hidden p-0">
           <div role="tablist" aria-label="처리 상태 거르기" className="no-scrollbar flex gap-1 overflow-x-auto border-b border-zinc-200 px-3 pt-3">
-            {FILTERS.map((f) => (
+            {FILTERS.map((f, i) => (
               <button
                 key={f.key}
+                id={`report-tab-${f.key}`}
                 type="button"
                 role="tab"
                 aria-selected={filter === f.key}
+                aria-controls="report-panel"
+                {...rovingProps({
+                  index: i,
+                  selectedIndex: FILTERS.findIndex((x) => x.key === filter),
+                  count: FILTERS.length,
+                  onSelect: (n) => setFilter(FILTERS[n].key),
+                  role: "tab",
+                  orientation: "horizontal",
+                })}
                 onClick={() => setFilter(f.key)}
                 className={cn(
                   "-mb-px h-11 shrink-0 border-b-2 px-3 text-[0.9375rem] font-semibold transition-colors",
@@ -159,59 +170,61 @@ export default function AdminPage() {
             ))}
           </div>
 
-          {serverMode && serverReports === null ? (
-            <div className="flex flex-col gap-2 p-5" role="status" aria-label="불러오는 중">
-              {[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-zinc-100" />)}
-            </div>
-          ) : loadError ? (
-            <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center">
-              <p className="text-[0.9375rem] text-zinc-600">{loadError}</p>
-              <Button variant="outline" onClick={() => { setServerReports(null); load(); }}>다시 시도</Button>
-            </div>
-          ) : shown.length === 0 ? (
-            <div className="p-5">
-              <EmptyState icon={Inbox} title="이 상태의 제보가 없어요" />
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[40rem] text-left text-[0.875rem]">
-                <caption className="sr-only">제보 목록. 줄을 누르면 오른쪽에서 자세히 볼 수 있어요.</caption>
-                <thead>
-                  <tr className="border-b border-zinc-200 bg-zinc-50 text-[0.8125rem] text-zinc-500">
-                    <th scope="col" className="whitespace-nowrap px-4 py-2.5 font-semibold">번호</th>
-                    <th scope="col" className="whitespace-nowrap px-2 py-2.5 font-semibold">유형</th>
-                    <th scope="col" className="whitespace-nowrap px-2 py-2.5 font-semibold">내용</th>
-                    <th scope="col" className="whitespace-nowrap px-2 py-2.5 font-semibold">사진</th>
-                    <th scope="col" className="whitespace-nowrap px-2 py-2.5 font-semibold">제보일시</th>
-                    <th scope="col" className="whitespace-nowrap px-4 py-2.5 font-semibold">처리상태</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((r) => {
-                    const on = r.id === selectedId;
-                    return (
-                      <tr
-                        key={r.id}
-                        onClick={() => { setSelectedId(r.id); setMessage(""); setActionError(""); }}
-                        className={cn("cursor-pointer border-b border-zinc-100 last:border-0", on ? "bg-brand-soft/60" : "hover:bg-zinc-50")}
-                      >
-                        <td className="px-4 py-3 tabular-nums text-zinc-500">
-                          <button type="button" aria-pressed={on} aria-label={`제보 ${r.no} 자세히 보기`} className="font-semibold text-zinc-900 underline-offset-2 hover:underline" onClick={() => setSelectedId(r.id)}>
-                            {r.no}
-                          </button>
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-3 font-semibold">{REPORT_TYPE_SHORT[r.type]}</td>
-                        <td className="max-w-64 truncate px-2 py-3 text-zinc-700">{r.content}</td>
-                        <td className="px-2 py-3 text-zinc-500">{r.hasPhoto ? "있음" : "없음"}</td>
-                        <td className="whitespace-nowrap px-2 py-3 tabular-nums text-zinc-500">{formatDateTime(r.createdAt)}</td>
-                        <td className="px-4 py-3"><Badge variant={REPORT_STATUS[r.status].variant}>{REPORT_STATUS[r.status].label}</Badge></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <div id="report-panel" role="tabpanel" aria-labelledby={`report-tab-${filter}`}>
+            {serverMode && serverReports === null ? (
+              <div className="flex flex-col gap-2 p-5" role="status" aria-label="불러오는 중">
+                {[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-zinc-100" />)}
+              </div>
+            ) : loadError ? (
+              <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center">
+                <p className="text-[0.9375rem] text-zinc-600">{loadError}</p>
+                <Button variant="outline" onClick={() => { setServerReports(null); load(); }}>다시 시도</Button>
+              </div>
+            ) : shown.length === 0 ? (
+              <div className="p-5">
+                <EmptyState icon={Inbox} title="이 상태의 제보가 없어요" />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[40rem] text-left text-[0.875rem]">
+                  <caption className="sr-only">제보 목록. 줄을 누르면 오른쪽에서 자세히 볼 수 있어요.</caption>
+                  <thead>
+                    <tr className="border-b border-zinc-200 bg-zinc-50 text-[0.8125rem] text-zinc-500">
+                      <th scope="col" className="whitespace-nowrap px-4 py-2.5 font-semibold">번호</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 font-semibold">유형</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 font-semibold">내용</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 font-semibold">사진</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 font-semibold">제보일시</th>
+                      <th scope="col" className="whitespace-nowrap px-4 py-2.5 font-semibold">처리상태</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((r) => {
+                      const on = r.id === selectedId;
+                      return (
+                        <tr
+                          key={r.id}
+                          onClick={() => { setSelectedId(r.id); setMessage(""); setActionError(""); }}
+                          className={cn("cursor-pointer border-b border-zinc-100 last:border-0", on ? "bg-brand-soft/60" : "hover:bg-zinc-50")}
+                        >
+                          <td className="px-4 py-3 tabular-nums text-zinc-500">
+                            <button type="button" aria-pressed={on} aria-label={`제보 ${r.no} 자세히 보기`} className="font-semibold text-zinc-900 underline-offset-2 hover:underline" onClick={() => setSelectedId(r.id)}>
+                              {r.no}
+                            </button>
+                          </td>
+                          <td className="whitespace-nowrap px-2 py-3 font-semibold">{REPORT_TYPE_SHORT[r.type]}</td>
+                          <td className="max-w-64 truncate px-2 py-3 text-zinc-700">{r.content}</td>
+                          <td className="px-2 py-3 text-zinc-500">{r.hasPhoto ? "있음" : "없음"}</td>
+                          <td className="whitespace-nowrap px-2 py-3 tabular-nums text-zinc-500">{formatDateTime(r.createdAt)}</td>
+                          <td className="px-4 py-3"><Badge variant={REPORT_STATUS[r.status].variant}>{REPORT_STATUS[r.status].label}</Badge></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </Card>
 
         {selected && (

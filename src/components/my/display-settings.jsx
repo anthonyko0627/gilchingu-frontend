@@ -2,6 +2,7 @@
 
 import { Switch } from "@/components/ui/field";
 import { updateSettings, useStore } from "@/lib/store";
+import { rovingProps } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 
 /** 글자 크기 3단계 (member.font_size 와 맞춤: 화면에서는 SMALL 대신 '아주 크게'를 둔다) */
@@ -21,7 +22,7 @@ export default function DisplaySettings() {
           <span className="text-[0.8125rem] text-zinc-500">보통은 휴대폰의 글자 크기 설정을 따라가요.</span>
         </legend>
         <div role="radiogroup" aria-label="글자 크기" className="grid grid-cols-3 gap-2">
-          {FONT_SIZES.map((f) => {
+          {FONT_SIZES.map((f, i) => {
             const on = settings.fontSize === f.value;
             return (
               <button
@@ -29,6 +30,12 @@ export default function DisplaySettings() {
                 type="button"
                 role="radio"
                 aria-checked={on}
+                {...rovingProps({
+                  index: i,
+                  selectedIndex: FONT_SIZES.findIndex((x) => x.value === settings.fontSize),
+                  count: FONT_SIZES.length,
+                  onSelect: (n) => updateSettings({ fontSize: FONT_SIZES[n].value }),
+                })}
                 onClick={() => updateSettings({ fontSize: f.value })}
                 className={cn(
                   "flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border px-2 transition-colors",
