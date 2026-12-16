@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import * as Select from "@radix-ui/react-select";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowUpDown, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, CircleCheck, Clock, House, Info, LocateFixed, MapPin,
+  ArrowUpDown, Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, House, Info, LocateFixed, MapPin,
   Search, SlidersHorizontal, TriangleAlert, WifiOff, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -329,18 +330,41 @@ function ConditionChips({ condition, onChange }) {
         이동 조건
       </span>
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
-        <label className={cn(chip, on, "pr-2")}>
-          <span className="sr-only">최대 경사 단계</span>
-          <select
-            value={condition.maxSlopeLevel}
-            onChange={(e) => onChange({ ...condition, maxSlopeLevel: Number(e.target.value) })}
-            className="cursor-pointer bg-transparent outline-none"
-          >
-            {SLOPE_LEVELS.map((s) => (
-              <option key={s.level} value={s.level}>경사 {s.level}단계({s.name})까지</option>
-            ))}
-          </select>
-        </label>
+        <Select.Root
+          value={String(condition.maxSlopeLevel)}
+          onValueChange={(v) => onChange({ ...condition, maxSlopeLevel: Number(v) })}
+        >
+          <Select.Trigger aria-label="최대 경사 단계" className={cn(chip, on, "group cursor-pointer pr-2.5 data-[state=open]:bg-brand/15")}>
+            <Select.Value />
+            <Select.Icon asChild>
+              <ChevronDown size={16} aria-hidden="true" className="transition-transform duration-200 group-data-[state=open]:rotate-180" />
+            </Select.Icon>
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Content
+              position="popper"
+              sideOffset={6}
+              align="start"
+              className="z-50 min-w-[var(--radix-select-trigger-width)] origin-[var(--radix-select-content-transform-origin)] overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-lg shadow-zinc-900/10 data-[state=open]:animate-[select-in_150ms_ease-out]"
+            >
+              <Select.Viewport>
+                {SLOPE_LEVELS.map((s) => (
+                  <Select.Item
+                    key={s.level}
+                    value={String(s.level)}
+                    className="relative flex h-10 cursor-pointer select-none items-center gap-2.5 rounded-xl pl-3 pr-9 text-sm font-semibold text-zinc-700 outline-none data-[highlighted]:bg-zinc-100 data-[state=checked]:text-brand-ink"
+                  >
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+                    <Select.ItemText>경사 {s.level}단계까지</Select.ItemText>
+                    <Select.ItemIndicator className="absolute right-3 inline-flex">
+                      <Check size={16} aria-hidden="true" />
+                    </Select.ItemIndicator>
+                  </Select.Item>
+                ))}
+              </Select.Viewport>
+            </Select.Content>
+          </Select.Portal>
+        </Select.Root>
         {[
           ["avoidStairs", "계단 피함"],
           ["avoidCurb", "단차 피함"],

@@ -42,3 +42,12 @@ html[data-font="XLARGE"] { font-size: 125%; }
 
 /* 확인 창 (<dialog>) */
 dialog::backdrop { background: rgb(24 24 27 / 0.45); }
+
+/* 드롭다운(이동 조건 경사 단계) 열릴 때 살짝 커지며 나타남 */
+@keyframes select-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes select-in { from { opacity: 0; } to { opacity: 1; } }
+}
