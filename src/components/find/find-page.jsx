@@ -241,13 +241,24 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, saved = [], 
   const [status, setStatus] = useState("idle");
   const timer = useRef(null);
   const inputRef = useRef(null);
+  const latestQuery = useRef(""); // 늦게 온 검색 응답이 지금 입력과 다르면 버린다
 
+  // 바깥에서 장소가 바뀌면(바꾸기 버튼 포함) 칸도 맞춘다. 비워지면 글자와 지난 검색 결과도 지운다.
   useEffect(() => {
-    if (value) setQuery(value.name);
+    if (value) {
+      setQuery(value.name);
+    } else {
+      clearTimeout(timer.current);
+      latestQuery.current = "";
+      setQuery("");
+      setItems([]);
+      setStatus("idle");
+    }
   }, [value]);
 
   function clear() {
     clearTimeout(timer.current);
+    latestQuery.current = "";
     setQuery("");
     setItems([]);
     setStatus("idle");
@@ -268,6 +279,7 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, saved = [], 
     setOpen(true);
     setActive(-1);
     clearTimeout(timer.current);
+    latestQuery.current = q;
     if (!q.trim()) {
       setItems([]);
       setStatus("idle");
@@ -277,9 +289,11 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, saved = [], 
     timer.current = setTimeout(async () => {
       try {
         const result = await searchPlaces(q, near);
+        if (latestQuery.current !== q) return;
         setItems(result);
         setStatus(result.length ? "done" : "empty");
       } catch (err) {
+        if (latestQuery.current !== q) return;
         setItems([]);
         setStatus(err.code === "OFFLINE" ? "offline" : err.code === "NETWORK" ? "network" : "error");
       }
@@ -287,9 +301,11 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, saved = [], 
   }
 
   function choose(item) {
+    if (!item) return;
     onSelect(item);
     setQuery(item.name);
     setOpen(false);
+    setActive(-1);
   }
 
   // 지금 보이는 목록: 저장한 장소, 또는 (고른 장소와 다른 글자를 입력했을 때) 검색 결과
@@ -298,6 +314,12 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, saved = [], 
   const list = showSaved ? saved : showSearch && status === "done" ? items : [];
 
   function onKeyDown(e) {
+    // 목록을 닫은 뒤에도 ↓ 로 다시 연다
+    if (!open && e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      return;
+    }
     if (!list.length) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -310,6 +332,7 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, saved = [], 
       choose(list[active]);
     } else if (e.key === "Escape") {
       setOpen(false);
+      setActive(-1);
     }
   }
 
@@ -334,6 +357,8 @@ function PlaceSearch({ kind, label, value, onSelect, onClear, near, saved = [], 
             setActive(-1);
           }}
           onBlur={onBlur}
+          // 이미 포커스가 있는 칸을 다시 눌러도 목록을 연다 (고른 뒤 다른 곳으로 바꾸기)
+          onClick={() => setOpen(true)}
           className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-zinc-400 focus-visible:outline-none"
         />
         {/* 출발지·도착지 모두 언제든 지울 수 있다 */}
