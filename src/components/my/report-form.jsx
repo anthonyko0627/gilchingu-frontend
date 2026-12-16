@@ -2,14 +2,14 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, ImagePlus, LocateFixed, MapPin, Search, X } from "lucide-react";
+import { Camera, ImagePlus, MapPin, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { searchPlaces } from "@/lib/api";
 import { isOffline } from "@/lib/network";
 import { REPORT_STATUS, REPORT_TYPES } from "@/lib/barrier";
-import { DEFAULT_ORIGIN } from "@/lib/mock";
+import { SEARCH_CENTER } from "@/lib/mock";
 import { addReport, isServerMode, useHydrated, useStore } from "@/lib/store";
 import { USE_MOCK } from "@/lib/auth";
 import ReportPhoto from "@/components/common/report-photo";
@@ -164,7 +164,7 @@ export default function ReportForm() {
   );
 }
 
-/** 제보 위치 고르기: 장소 검색 또는 현재 위치 */
+/** 제보 위치 고르기: 장소 검색 (기기 위치는 쓰지 않음) */
 function PlacePicker({ value, onChange }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState(null);
@@ -174,26 +174,13 @@ function PlacePicker({ value, onChange }) {
     if (!query.trim()) return;
     setStatus("찾는 중…");
     try {
-      const result = await searchPlaces(query, DEFAULT_ORIGIN);
+      const result = await searchPlaces(query, SEARCH_CENTER);
       setItems(result);
       setStatus(result.length ? "" : "검색 결과가 없어요. 지금은 경기도 안양시 안의 장소만 찾을 수 있어요.");
     } catch {
       setItems([]);
       setStatus(isOffline() ? "인터넷이 끊겨 있어요. 연결되면 다시 검색해 주세요." : "검색하지 못했어요. 잠시 후 다시 시도해 주세요.");
     }
-  }
-
-  function locate() {
-    if (!navigator.geolocation) return setStatus("이 기기에서는 위치를 확인할 수 없어요.");
-    setStatus("위치를 확인하는 중…");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        onChange({ name: "내가 있는 곳", lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setStatus("");
-      },
-      () => setStatus("위치 권한이 꺼져 있어요. 장소 이름으로 검색해 주세요."),
-      { enableHighAccuracy: true, timeout: 8000 },
-    );
   }
 
   if (value) {
@@ -230,9 +217,6 @@ function PlacePicker({ value, onChange }) {
         />
         <Button variant="outline" size="icon" className="size-12" aria-label="장소 검색" onClick={search}>
           <Search size={18} aria-hidden="true" />
-        </Button>
-        <Button variant="outline" size="icon" className="size-12" aria-label="지금 있는 곳으로 정하기" onClick={locate}>
-          <LocateFixed size={18} aria-hidden="true" />
         </Button>
       </div>
       {status && <p role="status" className="text-[0.8125rem] text-zinc-600">{status}</p>}

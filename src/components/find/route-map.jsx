@@ -4,6 +4,7 @@ import MapAttribution from "@/components/common/map-attribution";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { splitPathBySections } from "@/lib/geo";
 import { slopeOf } from "@/lib/slope";
+import { SEARCH_CENTER } from "@/lib/mock";
 
 export const KAKAO_KEY = process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY;
 
@@ -54,7 +55,11 @@ function KakaoRouteMap({ origin, destination, routes, selectedId }) {
         if (!alive || !box.current) return;
         if (!map.current) {
           map.current = new kakao.maps.Map(box.current, {
-            center: new kakao.maps.LatLng(origin.lat, origin.lng),
+            // 출발지·도착지가 아직 없으면 지원 지역(안양시) 가운데를 보여준다
+            center: (() => {
+              const c = origin ?? destination ?? SEARCH_CENTER;
+              return new kakao.maps.LatLng(c.lat, c.lng);
+            })(),
             level: 4,
           });
         }
@@ -92,7 +97,9 @@ function KakaoRouteMap({ origin, destination, routes, selectedId }) {
           drawn.current.push(marker);
           bounds.extend(new kakao.maps.LatLng(p.lat, p.lng));
         }
-        if (destination) map.current.setBounds(bounds, 40, 40, 40, 40);
+        const points = [origin, destination].filter(Boolean);
+        if (routes.length || points.length > 1) map.current.setBounds(bounds, 40, 40, 40, 40);
+        else if (points.length === 1) map.current.setCenter(new kakao.maps.LatLng(points[0].lat, points[0].lng));
       })
       .catch(() => alive && setFailed(true));
     return () => {
@@ -110,6 +117,7 @@ function PreviewMap({ origin, destination, routes, selectedId }) {
   const H = 800;
   const project = useMemo(() => {
     const pts = [origin, destination].filter(Boolean).map((p) => [p.lat, p.lng]);
+    if (!pts.length) pts.push([SEARCH_CENTER.lat, SEARCH_CENTER.lng]);
     routes.forEach((r) => r.path.forEach((p) => pts.push(p)));
     const lats = pts.map((p) => p[0]);
     const lngs = pts.map((p) => p[1]);
@@ -125,7 +133,7 @@ function PreviewMap({ origin, destination, routes, selectedId }) {
   }, [origin, destination, routes]);
 
   const ordered = [...routes].sort((a) => (a.id === selectedId ? 1 : -1));
-  const o = project([origin.lat, origin.lng]);
+  const o = origin ? project([origin.lat, origin.lng]) : null;
   const d = destination ? project([destination.lat, destination.lng]) : null;
 
   return (
@@ -161,7 +169,7 @@ function PreviewMap({ origin, destination, routes, selectedId }) {
           );
         });
       })}
-      <circle cx={o[0]} cy={o[1]} r="11" fill="#8b78d6" stroke="#fff" strokeWidth="4" />
+      {o && <circle cx={o[0]} cy={o[1]} r="11" fill="#8b78d6" stroke="#fff" strokeWidth="4" />}
       {d && (
         <path
           transform={`translate(${d[0]} ${d[1]})`}
