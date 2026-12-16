@@ -6,15 +6,23 @@ import { CircleCheck, CircleX, Info, Megaphone, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, inputClass } from "@/components/ui/field";
-import BarrierMap, { BarrierLegend } from "@/components/info/barrier-map";
+import BarrierMap, { BarrierLegend, isBlocked } from "@/components/info/barrier-map";
 import { getBarriers, getSlopeLevels } from "@/lib/api";
 import { BARRIER_TYPES, SOURCE_LABEL } from "@/lib/barrier";
 import { SLOPE_LEVELS } from "@/lib/slope";
 import { useStore } from "@/lib/store";
 import { cn, formatDate } from "@/lib/utils";
 
-/** 목록을 한 번에 보여주는 개수. 더 보기를 누를 때마다 이만큼 늘린다. */
-const PAGE = 20;
+/** 처음에 보여주는 개수와, 더 보기를 누를 때마다 늘리는 개수 */
+const INITIAL = 5;
+const STEP = 10;
+
+/** 지금 꼭 알아야 할 것부터: 지금 지나갈 수 없는 곳 → 최근에 바뀐 곳 */
+function byImportance(a, b) {
+  const blocked = Number(isBlocked(b)) - Number(isBlocked(a));
+  if (blocked) return blocked;
+  return new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0);
+}
 
 const FILTERS = [{ key: "ALL", label: "전체" }, ...["ELEVATOR", "STAIRS", "CURB", "CONSTRUCTION"].map((k) => ({ key: k, label: BARRIER_TYPES[k].label }))];
 
@@ -26,7 +34,7 @@ export default function InfoPage() {
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
-  const [visible, setVisible] = useState(PAGE);
+  const [visible, setVisible] = useState(INITIAL);
   const myLevel = useStore((s) => s.condition.maxSlopeLevel);
   const onboarded = useStore((s) => s.onboarded);
 
@@ -57,15 +65,33 @@ export default function InfoPage() {
   }, [attempt]);
 
   const q = query.trim().toLowerCase();
-  const shown = (barriers || []).filter(
-    (b) => (filter === "ALL" || b.type === filter) && (!q || `${b.placeName || ""} ${b.detail || ""}`.toLowerCase().includes(q)),
-  );
+  const shown = (barriers || [])
+    .filter((b) => (filter === "ALL" || b.type === filter) && (!q || `${b.placeName || ""} ${b.detail || ""}`.toLowerCase().includes(q)))
+    .sort(byImportance);
   const listed = shown.slice(0, visible);
 
   // 거르기·검색이 바뀌면 목록을 처음 개수로 되돌린다
   useEffect(() => {
-    setVisible(PAGE);
+    setVisible(INITIAL);
   }, [filter, q]);
+
+  // 더 보기: 새로 나온 첫 항목으로 포커스를 옮겨 이어서 볼 수 있게 한다. 접기: 더 보기 버튼으로 포커스.
+  const focusIndex = useRef(null);
+  const moreRef = useRef(null);
+  function showMore() {
+    focusIndex.current = listed.length;
+    setVisible((v) => v + STEP);
+  }
+  function collapse() {
+    focusIndex.current = "more";
+    setVisible(INITIAL);
+  }
+  useEffect(() => {
+    if (focusIndex.current == null) return;
+    if (focusIndex.current === "more") moreRef.current?.focus();
+    else document.querySelector(`#barrier-${listed[focusIndex.current]?.id} button`)?.focus();
+    focusIndex.current = null;
+  });
 
   // 지도에서 표시를 누르면 목록의 그 항목으로 스크롤한다 (아직 안 펼친 항목이면 거기까지 펼친다)
   const scrollTarget = useRef(null);
@@ -74,7 +100,7 @@ export default function InfoPage() {
   const selectFromMap = useCallback((id) => {
     setSelectedId(id);
     const index = shownRef.current.findIndex((b) => b.id === id);
-    if (index >= 0) setVisible((v) => Math.max(v, Math.ceil((index + 1) / PAGE) * PAGE));
+    if (index >= 0) setVisible((v) => Math.max(v, index + 1));
     scrollTarget.current = id;
   }, []);
   useEffect(() => {
@@ -214,6 +240,10 @@ export default function InfoPage() {
             </p>
           ) : (
             <>
+              <p className="text-[0.8125rem] text-zinc-500">
+                {shown.length > INITIAL ? `전체 ${shown.length}곳 중 ${listed.length}곳 · ` : `${shown.length}곳 · `}
+                지금 지나갈 수 없는 곳과 최근에 바뀐 곳부터 보여드려요
+              </p>
               <ul className="flex flex-col divide-y divide-zinc-100">
                 {listed.map((b) => {
                   const t = BARRIER_TYPES[b.type] || BARRIER_TYPES.ETC;
@@ -246,10 +276,20 @@ export default function InfoPage() {
                   );
                 })}
               </ul>
-              {shown.length > listed.length && (
-                <Button variant="outline" onClick={() => setVisible((v) => v + PAGE)} className="self-center">
-                  더 보기 <span className="font-medium text-zinc-500">({shown.length - listed.length}곳 남음)</span>
-                </Button>
+              {(shown.length > listed.length || listed.length > INITIAL) && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {shown.length > listed.length && (
+                    <Button ref={moreRef} variant="outline" size="lg" onClick={showMore} className="min-w-48">
+                      {Math.min(STEP, shown.length - listed.length)}곳 더 보기
+                      <span className="font-medium text-zinc-500">({shown.length - listed.length}곳 남음)</span>
+                    </Button>
+                  )}
+                  {listed.length > INITIAL && (
+                    <Button variant="ghost" size="lg" onClick={collapse}>
+                      접기
+                    </Button>
+                  )}
+                </div>
               )}
             </>
           )}
