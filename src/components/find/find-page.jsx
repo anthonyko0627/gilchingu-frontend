@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import * as Select from "@radix-ui/react-select";
 import { useSearchParams } from "next/navigation";
@@ -95,93 +95,128 @@ export default function FindPage() {
     );
   }
 
+  // 도착지를 지우면 결과도 지우고 처음 화면(저장한 장소·최근 경로)으로 돌아간다. 아직 오는 중인 응답은 버린다.
+  function clearDestination() {
+    lastRequest.current++;
+    setDestination(null);
+    setSelectedId(null);
+    setState({ status: "idle" });
+  }
+
+  // 휴대폰: 경로를 찾으면 지도 아래 결과가 화면 밖에 있을 수 있어서 결과 쪽으로 스크롤한다
+  const resultsRef = useRef(null);
+  useEffect(() => {
+    if (state.status !== "done" || !window.matchMedia("(max-width: 767px)").matches) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resultsRef.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+  }, [state]);
+
   const routes = state.status === "done" ? state.data.routes : [];
   const selected = routes.find((r) => r.id === selectedId);
 
   return (
     <main className="relative flex flex-1 flex-col md:flex-row">
-      {/* 왼쪽 패널: 접었다 펼 수 있음 (휴대폰에서는 지도 아래로 쌓임) */}
+      {/*
+        왼쪽 패널: 접었다 펼 수 있음.
+        휴대폰에서는 패널 상자를 없애고(contents) 입력 → 지도 → 결과 순서로 쌓아서, 입력칸과 결과가 지도에 밀려 안 보이는 일이 없게 한다.
+      */}
       <div
         id="find-panel"
         className={cn(
-          "order-2 bg-white transition-[width] duration-300 md:order-1 md:shrink-0 md:overflow-hidden md:border-r md:border-zinc-200",
+          "contents bg-white md:order-1 md:block md:shrink-0 md:overflow-hidden md:border-r md:border-zinc-200 md:transition-[width] md:duration-300 motion-reduce:transition-none",
           panelOpen ? "md:w-[27.5rem]" : "md:w-0 md:border-r-0",
         )}
         inert={!panelOpen ? true : undefined}
       >
-        <div className="flex flex-col gap-4 p-4 md:h-[calc(100dvh-3.5rem)] md:w-[27.5rem] md:overflow-y-auto md:p-6">
-          <h1 className="text-2xl font-bold tracking-tight">길 찾기</h1>
+        <div className="contents md:flex md:h-[calc(100dvh-3.5rem)] md:w-[27.5rem] md:flex-col md:gap-4 md:overflow-y-auto md:p-6">
+          <div className="relative z-20 order-1 flex flex-col gap-4 p-4 pb-3 md:z-auto md:order-none md:p-0">
+            <h1 className="text-2xl font-bold tracking-tight">길 찾기</h1>
 
-          <div className="flex gap-2">
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <div className="flex h-12 items-center gap-2 rounded-lg border border-zinc-200 bg-white pl-3 shadow-xs">
-                <span className="size-2.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-[0.9375rem]">{origin.name}</span>
-                <Button variant="ghost" size="icon" onClick={locate} aria-label="현재 위치로 출발지 정하기">
-                  <LocateFixed size={20} aria-hidden="true" />
-                </Button>
+            <div className="flex gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <PlaceSearch
+                  kind="origin"
+                  label="출발지"
+                  value={origin}
+                  onSelect={setOrigin}
+                  near={origin}
+                  leading={<span className="size-2.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
+                  trailing={
+                    <Button variant="ghost" size="icon" onClick={locate} aria-label="현재 위치로 출발지 정하기">
+                      <LocateFixed size={20} aria-hidden="true" />
+                    </Button>
+                  }
+                />
+                <PlaceSearch
+                  kind="destination"
+                  label="도착지"
+                  value={destination}
+                  onSelect={setDestination}
+                  onClear={clearDestination}
+                  near={origin}
+                  leading={<Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />}
+                />
               </div>
-              <PlaceSearch value={destination} onSelect={setDestination} near={origin} />
+              <Button
+                variant="outline"
+                className="h-auto w-11 px-0"
+                aria-label="출발지와 도착지 바꾸기"
+                disabled={!destination}
+                onClick={() => {
+                  const o = origin;
+                  setOrigin(destination);
+                  setDestination(o);
+                }}
+              >
+                <ArrowUpDown size={20} aria-hidden="true" />
+              </Button>
             </div>
-            <Button
-              variant="outline"
-              className="h-auto w-11 px-0"
-              aria-label="출발지와 도착지 바꾸기"
-              disabled={!destination}
-              onClick={() => {
-                const o = origin;
-                setOrigin(destination);
-                setDestination(o);
-              }}
-            >
-              <ArrowUpDown size={20} aria-hidden="true" />
-            </Button>
+
+            {notice && (
+              <p role="status" className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700">
+                <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                {notice}
+              </p>
+            )}
+
+            <ConditionChips condition={condition} onChange={setCondition} />
           </div>
 
-          {notice && (
-            <p role="status" className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700">
-              <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-              {notice}
-            </p>
-          )}
-
-          <ConditionChips condition={condition} onChange={setCondition} />
-
-          {state.status === "idle" && (
-            <IdleContent
-              onPick={setDestination}
-              onPickRoute={(r) => {
-                setOrigin(r.origin.name === "현재 위치" ? origin : r.origin);
-                setDestination(r.destination);
-              }}
-            />
-          )}
-          {state.status === "loading" && <LoadingCards />}
-          {state.status === "error" && (
-            <ErrorState error={state.error} onRetry={() => runSearch(destination, condition, origin)} />
-          )}
-          {state.status === "done" && (
-            <Results
-              data={state.data}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              condition={condition}
-              onRelax={() => setCondition((c) => ({ ...c, maxSlopeLevel: Math.min(5, c.maxSlopeLevel + 1) }))}
-            />
-          )}
-          {selected && <RouteSteps route={selected} origin={origin} destination={destination} />}
+          <div ref={resultsRef} className="order-3 flex scroll-mt-16 flex-col gap-4 p-4 pt-3 md:order-none md:p-0">
+            {state.status === "idle" && (
+              <IdleContent
+                onPick={setDestination}
+                onPickRoute={(r) => {
+                  setOrigin(r.origin.name === "현재 위치" ? origin : r.origin);
+                  setDestination(r.destination);
+                }}
+              />
+            )}
+            {state.status === "loading" && <LoadingCards />}
+            {state.status === "error" && (
+              <ErrorState error={state.error} onRetry={() => runSearch(destination, condition, origin)} />
+            )}
+            {state.status === "done" && (
+              <Results
+                data={state.data}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                condition={condition}
+                onRelax={() => setCondition((c) => ({ ...c, maxSlopeLevel: Math.min(5, c.maxSlopeLevel + 1) }))}
+              />
+            )}
+            {selected && <RouteSteps route={selected} origin={origin} destination={destination} />}
+          </div>
         </div>
       </div>
 
       {/* 첫 실행: 이동 조건 정하기 3단계 */}
       {hydrated && !onboarded && (
-        <div role="dialog" aria-modal="true" aria-label="이동 조건 정하기" className="fixed inset-0 z-50 overflow-y-auto bg-white">
-          <Onboarding />
-        </div>
+        <OnboardingDialog />
       )}
 
       {/* 지도 */}
-      <section aria-label="지도" className="relative order-1 h-[42dvh] min-w-0 shrink-0 overflow-hidden md:order-2 md:h-auto md:flex-1">
+      <section aria-label="지도" className="relative order-2 h-[36dvh] min-w-0 shrink-0 overflow-hidden md:h-auto md:flex-1">
         <RouteMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
         <SlopeLegend />
         <button
@@ -199,18 +234,61 @@ export default function FindPage() {
   );
 }
 
-/** 도착지 검색: 입력하면 아래로 결과 목록이 열린다 (키보드 위·아래·Enter 가능) */
-function PlaceSearch({ value, onSelect, near }) {
+/**
+ * 첫 실행 온보딩 창. 브라우저 기본 <dialog> 의 showModal 을 써서 뒤 화면(헤더·메뉴·지도)을 자동으로 막고
+ * 키보드 포커스가 창 밖으로 나가지 않게 한다. Esc 로는 닫히지 않는다 (건너뛰기·완료로만 닫힘).
+ */
+function OnboardingDialog() {
+  const ref = useRef(null);
+  // 안쪽 Onboarding 이 첫 질문에 포커스를 두기 전에 창이 열려 있어야 해서 layout effect 로 연다
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && !el.open) el.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label="이동 조건 정하기"
+      onCancel={(e) => e.preventDefault()}
+      className="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-white p-0 text-zinc-900"
+    >
+      <Onboarding focusOnMount />
+    </dialog>
+  );
+}
+
+/**
+ * 출발지·도착지 검색: 입력하면 아래로 결과 목록이 열린다 (키보드 위·아래·Enter 가능).
+ * 고르지 않고 칸을 벗어나면 지금 정해진 장소 이름으로 되돌린다.
+ */
+function PlaceSearch({ kind, label, value, onSelect, onClear, near, leading, trailing }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [status, setStatus] = useState("idle");
   const timer = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     if (value) setQuery(value.name);
   }, [value]);
+
+  function clear() {
+    clearTimeout(timer.current);
+    setQuery("");
+    setItems([]);
+    setStatus("idle");
+    setOpen(false);
+    onClear?.();
+    inputRef.current?.focus();
+  }
+
+  function onBlur() {
+    setOpen(false);
+    setActive(-1);
+    if (value && query !== value.name) setQuery(value.name);
+  }
 
   function onChange(e) {
     const q = e.target.value;
@@ -261,25 +339,32 @@ function PlaceSearch({ value, onSelect, near }) {
   return (
     <div className="relative">
       <div className="flex h-12 items-center gap-2 rounded-lg border border-zinc-200 bg-white pl-3 pr-1 shadow-xs focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/30">
-        <Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />
+        {leading}
         <input
+          ref={inputRef}
           role="combobox"
           aria-expanded={open && status !== "idle"}
-          aria-controls="place-results"
-          aria-activedescendant={active >= 0 ? `place-${active}` : undefined}
-          aria-label="도착지 검색"
-          placeholder="도착지를 검색하세요"
+          aria-controls={`${kind}-results`}
+          aria-activedescendant={active >= 0 ? `${kind}-${active}` : undefined}
+          aria-label={`${label} 검색`}
+          placeholder={`${label}를 검색하세요`}
           value={query}
           onChange={onChange}
           onKeyDown={onKeyDown}
-          onFocus={() => query && setOpen(true)}
+          onFocus={(e) => {
+            e.target.select();
+            if (query && query !== value?.name) setOpen(true);
+          }}
+          onBlur={onBlur}
           className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-zinc-400 focus-visible:outline-none"
         />
-        {query && (
-          <Button variant="ghost" size="icon" aria-label="검색어 지우기" onClick={() => { setQuery(""); setItems([]); setStatus("idle"); }}>
+        {/* 도착지는 언제든 지울 수 있고, 출발지는 다른 곳을 입력하는 중에만 지우기 버튼을 보여준다 (출발지는 비워 둘 수 없음) */}
+        {query && (onClear || query !== value?.name) && (
+          <Button variant="ghost" size="icon" aria-label={`${label} 지우기`} onMouseDown={(e) => e.preventDefault()} onClick={clear}>
             <X size={18} aria-hidden="true" />
           </Button>
         )}
+        {trailing}
       </div>
       {open && status !== "idle" && (
         <div className="absolute inset-x-0 top-[calc(100%+6px)] z-20 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg">
@@ -293,11 +378,11 @@ function PlaceSearch({ value, onSelect, near }) {
           {status === "network" && <p className="p-4 text-sm text-zinc-600">서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
           {status === "error" && <p className="p-4 text-sm text-zinc-600">검색하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
           {status === "done" && (
-            <ul id="place-results" role="listbox" aria-label="검색 결과" className="max-h-80 overflow-y-auto py-1">
+            <ul id={`${kind}-results`} role="listbox" aria-label="검색 결과" className="max-h-80 overflow-y-auto py-1">
               {items.map((p, i) => (
                 <li
                   key={p.id}
-                  id={`place-${i}`}
+                  id={`${kind}-${i}`}
                   role="option"
                   aria-selected={i === active}
                   onMouseDown={(e) => e.preventDefault()}
