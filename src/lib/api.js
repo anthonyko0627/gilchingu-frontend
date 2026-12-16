@@ -1,4 +1,4 @@
-import { mockBarriers, mockPlaces, mockRoutes } from "@/lib/mock";
+import { mockPlaces, mockRoutes } from "@/lib/mock";
 import { SLOPE_LEVELS } from "@/lib/slope";
 import { isOffline } from "@/lib/network";
 import { getAccessToken, signOut } from "@/lib/store";
@@ -104,11 +104,22 @@ export async function getSlopeLevels() {
   }
 }
 
-/** 이동장벽 목록 (GET /api/barriers). 가짜 데이터 모드에서는 예시 데이터. */
+/**
+ * 이동장벽 목록 (GET /api/barriers). 가짜 데이터 모드에서도 예시 데이터 대신 실제 데이터를 쓴다:
+ * 운영 서버의 목록을 Next 개발 서버가 대신 받아 온다 (next.config.mjs 의 /real-api, 브라우저 CORS를 피하려고).
+ */
 export async function getBarriers() {
   if (USE_MOCK) {
-    await wait(200);
-    return mockBarriers;
+    if (isOffline()) throw new ApiError("OFFLINE", OFFLINE_MESSAGE);
+    let res;
+    try {
+      res = await fetch("/real-api/barriers");
+    } catch {
+      throw new ApiError("NETWORK", "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.");
+    }
+    if (!res.ok) throw new ApiError("HTTP", `이동장벽 정보를 불러오지 못했어요 (${res.status})`);
+    const body = await res.json();
+    return body?.data ?? body;
   }
   return request("/api/barriers");
 }
