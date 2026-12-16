@@ -44,8 +44,8 @@ export default function SignupPage() {
     try {
       // 로그인 전에 이 기기에 저장한 이동 조건·장소·경로·알림 동의 (서버 데이터로 바뀌기 전에 잡아 둔다)
       const local = getStoreState();
-      // 약관 동의와 함께 다시 로그인 → 가입 완료, 토큰 받음
-      await signInWithAuth(await loginWithGoogle(pending.idToken, true));
+      // 약관·알림 동의와 함께 다시 로그인 → 알림 선택대로 가입 완료, 토큰 받음
+      await signInWithAuth(await loginWithGoogle(pending.idToken, true, !!agreed.notify));
       clearPendingSignup();
       // 이 기기 데이터를 계정으로 옮기고 다시 받아온다 (실패해도 가입은 끝난 상태)
       await importDeviceData(local).catch(() => {});

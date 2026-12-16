@@ -130,8 +130,9 @@ export const toEndpoint = (p) => ({ name: p.name, roadAddress: p.roadAddress || 
  * 구글 로그인 (Google 로그인 버튼이 준 ID 토큰).
  * 응답 { signupRequired, accessToken, expiresIn, member, profile } — signupRequired 면 약관 동의 후 agreeTerms=true 로 다시 보낸다.
  */
-export const loginWithGoogle = (idToken, agreeTerms = false) =>
-  request("/api/auth/google", { method: "POST", body: json({ idToken, agreeTerms }) });
+/** notify: 가입할 때 고른 알림 수신 동의 (처음 가입하는 요청에만 쓰인다) */
+export const loginWithGoogle = (idToken, agreeTerms = false, notify) =>
+  request("/api/auth/google", { method: "POST", body: json({ idToken, agreeTerms, notify }) });
 /** 개발용 로그인 (백엔드 DEV_LOGIN=true 일 때만) */
 export const devLogin = (email, name) => request("/api/auth/dev-login", { method: "POST", body: json({ email, name }) });
 
