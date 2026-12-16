@@ -20,16 +20,17 @@ export const isBlocked = (b) => b.available === false;
 
 /**
  * 이동장벽 위치 지도. 카카오 키가 있으면 카카오 지도, 없으면 미리보기 지도.
+ * barriers: 지도에 표시할 곳 (목록에 보이는 곳과 같게). area: 처음·종류를 바꿀 때 한눈에 보이게 맞출 전체 범위.
  * 표시를 누르면 목록에서 그 항목을 고른다.
  * 카카오 지도는 사용자가 지도를 움직이거나 확대·축소하면 onViewChange({ center, bounds }) 로 보이는 범위를 알려 준다
  * (목록은 이 범위 안의 장벽만, 가운데에서 가까운 순으로 보여준다). focus 장소를 주면 그곳으로 지도를 옮긴다.
  */
-export default function BarrierMap({ barriers, selectedId, onSelect, focus, onViewChange }) {
+export default function BarrierMap({ barriers, area = barriers, selectedId, onSelect, focus, onViewChange }) {
   // 출처 표시는 카카오 지도·미리보기 지도 모두에
   return (
     <>
       {KAKAO_KEY ? (
-        <KakaoBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} focus={focus} onViewChange={onViewChange} />
+        <KakaoBarrierMap barriers={barriers} area={area} selectedId={selectedId} onSelect={onSelect} focus={focus} onViewChange={onViewChange} />
       ) : (
         <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
       )}
@@ -38,7 +39,7 @@ export default function BarrierMap({ barriers, selectedId, onSelect, focus, onVi
   );
 }
 
-function KakaoBarrierMap({ barriers, selectedId, onSelect, focus, onViewChange }) {
+function KakaoBarrierMap({ barriers, area, selectedId, onSelect, focus, onViewChange }) {
   const box = useRef(null);
   const map = useRef(null);
   const drawn = useRef([]);
@@ -88,15 +89,15 @@ function KakaoBarrierMap({ barriers, selectedId, onSelect, focus, onViewChange }
     });
   }, [kakao, barriers, selectedId, onSelect]);
 
-  // 종류 거르기가 바뀌면(장소를 고르지 않았을 때) 전체가 보이게 맞춘다
+  // 처음·종류 거르기가 바뀌면(장소를 고르지 않았을 때) 그 종류 전체가 보이게 맞춘다
   useEffect(() => {
-    if (!kakao || focus || !barriers.length) return;
+    if (!kakao || focus || !area.length) return;
     const bounds = new kakao.maps.LatLngBounds();
-    barriers.forEach((b) => bounds.extend(new kakao.maps.LatLng(b.lat, b.lng)));
+    area.forEach((b) => bounds.extend(new kakao.maps.LatLng(b.lat, b.lng)));
     map.current.setBounds(bounds, 30, 30, 30, 30);
     // focus 는 장소를 고를 때만 따로 처리한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kakao, barriers]);
+  }, [kakao, area]);
 
   // 장소를 고르면 그 근처로 옮긴다 (걸어서 둘러볼 만한 축척)
   useEffect(() => {

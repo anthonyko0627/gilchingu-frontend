@@ -208,7 +208,7 @@ export default function InfoPage() {
           <div className="flex flex-col gap-2">
             <div className="relative aspect-[20/9] overflow-hidden rounded-xl border border-zinc-200 bg-[#ebe8f1]">
               {barriers !== null && filtered.length > 0 && (
-                <BarrierMap barriers={filtered} selectedId={selectedId} onSelect={selectFromMap} focus={place} onViewChange={setView} />
+                <BarrierMap barriers={listed} area={filtered} selectedId={selectedId} onSelect={selectFromMap} focus={place} onViewChange={setView} />
               )}
             </div>
             <BarrierLegend />
