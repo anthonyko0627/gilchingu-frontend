@@ -103,95 +103,110 @@ export default function FindPage() {
     setState({ status: "idle" });
   }
 
+  // 휴대폰: 경로를 찾으면 지도 아래 결과가 화면 밖에 있을 수 있어서 결과 쪽으로 스크롤한다
+  const resultsRef = useRef(null);
+  useEffect(() => {
+    if (state.status !== "done" || !window.matchMedia("(max-width: 767px)").matches) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resultsRef.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+  }, [state]);
+
   const routes = state.status === "done" ? state.data.routes : [];
   const selected = routes.find((r) => r.id === selectedId);
 
   return (
     <main className="relative flex flex-1 flex-col md:flex-row">
-      {/* 왼쪽 패널: 접었다 펼 수 있음 (휴대폰에서는 지도 아래로 쌓임) */}
+      {/*
+        왼쪽 패널: 접었다 펼 수 있음.
+        휴대폰에서는 패널 상자를 없애고(contents) 입력 → 지도 → 결과 순서로 쌓아서, 입력칸과 결과가 지도에 밀려 안 보이는 일이 없게 한다.
+      */}
       <div
         id="find-panel"
         className={cn(
-          "order-2 bg-white transition-[width] duration-300 md:order-1 md:shrink-0 md:overflow-hidden md:border-r md:border-zinc-200",
+          "contents bg-white md:order-1 md:block md:shrink-0 md:overflow-hidden md:border-r md:border-zinc-200 md:transition-[width] md:duration-300 motion-reduce:transition-none",
           panelOpen ? "md:w-[27.5rem]" : "md:w-0 md:border-r-0",
         )}
         inert={!panelOpen ? true : undefined}
       >
-        <div className="flex flex-col gap-4 p-4 md:h-[calc(100dvh-3.5rem)] md:w-[27.5rem] md:overflow-y-auto md:p-6">
-          <h1 className="text-2xl font-bold tracking-tight">길 찾기</h1>
+        <div className="contents md:flex md:h-[calc(100dvh-3.5rem)] md:w-[27.5rem] md:flex-col md:gap-4 md:overflow-y-auto md:p-6">
+          <div className="relative z-20 order-1 flex flex-col gap-4 p-4 pb-3 md:z-auto md:order-none md:p-0">
+            <h1 className="text-2xl font-bold tracking-tight">길 찾기</h1>
 
-          <div className="flex gap-2">
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <PlaceSearch
-                kind="origin"
-                label="출발지"
-                value={origin}
-                onSelect={setOrigin}
-                near={origin}
-                leading={<span className="size-2.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
-                trailing={
-                  <Button variant="ghost" size="icon" onClick={locate} aria-label="현재 위치로 출발지 정하기">
-                    <LocateFixed size={20} aria-hidden="true" />
-                  </Button>
-                }
-              />
-              <PlaceSearch
-                kind="destination"
-                label="도착지"
-                value={destination}
-                onSelect={setDestination}
-                onClear={clearDestination}
-                near={origin}
-                leading={<Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />}
-              />
+            <div className="flex gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <PlaceSearch
+                  kind="origin"
+                  label="출발지"
+                  value={origin}
+                  onSelect={setOrigin}
+                  near={origin}
+                  leading={<span className="size-2.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
+                  trailing={
+                    <Button variant="ghost" size="icon" onClick={locate} aria-label="현재 위치로 출발지 정하기">
+                      <LocateFixed size={20} aria-hidden="true" />
+                    </Button>
+                  }
+                />
+                <PlaceSearch
+                  kind="destination"
+                  label="도착지"
+                  value={destination}
+                  onSelect={setDestination}
+                  onClear={clearDestination}
+                  near={origin}
+                  leading={<Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />}
+                />
+              </div>
+              <Button
+                variant="outline"
+                className="h-auto w-11 px-0"
+                aria-label="출발지와 도착지 바꾸기"
+                disabled={!destination}
+                onClick={() => {
+                  const o = origin;
+                  setOrigin(destination);
+                  setDestination(o);
+                }}
+              >
+                <ArrowUpDown size={20} aria-hidden="true" />
+              </Button>
             </div>
-            <Button
-              variant="outline"
-              className="h-auto w-11 px-0"
-              aria-label="출발지와 도착지 바꾸기"
-              disabled={!destination}
-              onClick={() => {
-                const o = origin;
-                setOrigin(destination);
-                setDestination(o);
-              }}
-            >
-              <ArrowUpDown size={20} aria-hidden="true" />
-            </Button>
+
+            {notice && (
+              <p role="status" className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700">
+                <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                {notice}
+              </p>
+            )}
+
+            <ConditionChips condition={condition} onChange={setCondition} />
           </div>
 
-          {notice && (
-            <p role="status" className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700">
-              <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-              {notice}
-            </p>
-          )}
-
-          <ConditionChips condition={condition} onChange={setCondition} />
-
-          {state.status === "idle" && (
-            <IdleContent
-              onPick={setDestination}
-              onPickRoute={(r) => {
-                setOrigin(r.origin.name === "현재 위치" ? origin : r.origin);
-                setDestination(r.destination);
-              }}
-            />
-          )}
-          {state.status === "loading" && <LoadingCards />}
-          {state.status === "error" && (
-            <ErrorState error={state.error} onRetry={() => runSearch(destination, condition, origin)} />
-          )}
-          {state.status === "done" && (
-            <Results
-              data={state.data}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              condition={condition}
-              onRelax={() => setCondition((c) => ({ ...c, maxSlopeLevel: Math.min(5, c.maxSlopeLevel + 1) }))}
-            />
-          )}
-          {selected && <RouteSteps route={selected} origin={origin} destination={destination} />}
+          <div ref={resultsRef} className="order-3 flex scroll-mt-16 flex-col gap-4 p-4 pt-3 md:order-none md:p-0">
+            {state.status === "idle" && (
+              <IdleContent
+                onPick={setDestination}
+                onPickRoute={(r) => {
+                  setOrigin(r.origin.name === "현재 위치" ? origin : r.origin);
+                  setDestination(r.destination);
+                }}
+              />
+            )}
+            {state.status === "loading" && <LoadingCards />}
+            {state.status === "error" && (
+              <ErrorState error={state.error} onRetry={() => runSearch(destination, condition, origin)} />
+            )}
+            {state.status === "done" && (
+              <Results
+                data={state.data}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                condition={condition}
+                onRelax={() => setCondition((c) => ({ ...c, maxSlopeLevel: Math.min(5, c.maxSlopeLevel + 1) }))}
+              />
+            )}
+            {selected && <RouteSteps route={selected} origin={origin} destination={destination} />}
+          </div>
         </div>
       </div>
 
@@ -203,7 +218,7 @@ export default function FindPage() {
       )}
 
       {/* 지도 */}
-      <section aria-label="지도" className="relative order-1 h-[42dvh] min-w-0 shrink-0 overflow-hidden md:order-2 md:h-auto md:flex-1">
+      <section aria-label="지도" className="relative order-2 h-[36dvh] min-w-0 shrink-0 overflow-hidden md:h-auto md:flex-1">
         <RouteMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />
         <SlopeLegend />
         <button
