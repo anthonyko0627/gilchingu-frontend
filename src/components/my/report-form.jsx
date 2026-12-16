@@ -14,6 +14,7 @@ import { addReport, isServerMode, useHydrated, useStore } from "@/lib/store";
 import { USE_MOCK } from "@/lib/auth";
 import ReportPhoto from "@/components/common/report-photo";
 import { shrinkImage } from "@/lib/image";
+import { rovingProps } from "@/lib/roving";
 import { cn, formatDateTime } from "@/lib/utils";
 
 const MAX = 500;
@@ -83,7 +84,7 @@ export default function ReportForm() {
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-semibold text-zinc-700">어떤 불편인가요?</legend>
           <div role="radiogroup" aria-label="제보 종류" className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-            {REPORT_TYPES.map((t) => {
+            {REPORT_TYPES.map((t, i) => {
               const on = type === t.value;
               return (
                 <button
@@ -91,6 +92,12 @@ export default function ReportForm() {
                   type="button"
                   role="radio"
                   aria-checked={on}
+                  {...rovingProps({
+                    index: i,
+                    selectedIndex: REPORT_TYPES.findIndex((x) => x.value === type),
+                    count: REPORT_TYPES.length,
+                    onSelect: (n) => { setType(REPORT_TYPES[n].value); setDone(""); },
+                  })}
                   onClick={() => { setType(t.value); setDone(""); }}
                   className={cn(
                     "flex min-h-12 items-center gap-2 rounded-xl border px-3 py-2 text-left text-[0.875rem] font-semibold transition-colors",
