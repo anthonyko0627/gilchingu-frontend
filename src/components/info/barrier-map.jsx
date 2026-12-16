@@ -1,7 +1,8 @@
 "use client";
 
 import MapAttribution from "@/components/common/map-attribution";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createElement, useEffect, useMemo, useRef, useState } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { KAKAO_KEY, loadKakao } from "@/components/find/route-map";
 import { BARRIER_TYPES } from "@/lib/barrier";
 
@@ -54,9 +55,17 @@ function KakaoBarrierMap({ barriers, selectedId, onSelect }) {
         const bounds = new kakao.maps.LatLngBounds();
         for (const b of barriers) {
           const pos = new kakao.maps.LatLng(b.lat, b.lng);
-          const marker = new kakao.maps.Marker({ map: map.current, position: pos, title: b.placeName || "이름 없는 곳", zIndex: b.id === selectedId ? 2 : 1 });
-          kakao.maps.event.addListener(marker, "click", () => onSelect(b.id));
-          drawn.current.push(marker);
+          const selected = b.id === selectedId;
+          const overlay = new kakao.maps.CustomOverlay({
+            map: map.current,
+            position: pos,
+            content: barrierMarkerElement(b, selected, () => onSelect(b.id)),
+            clickable: true,
+            xAnchor: 0.5,
+            yAnchor: 0.5,
+            zIndex: selected ? 3 : isBlocked(b) ? 2 : 1,
+          });
+          drawn.current.push(overlay);
           bounds.extend(pos);
         }
         const selected = barriers.find((b) => b.id === selectedId);
@@ -71,6 +80,41 @@ function KakaoBarrierMap({ barriers, selectedId, onSelect }) {
 
   if (failed) return <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />;
   return <div ref={box} className="absolute inset-0" role="region" aria-label="이동장벽 위치 지도" />;
+}
+
+/** 종류별 아이콘 SVG 문자열 (카카오 지도 위 HTML 표시용, 종류마다 한 번만 만든다) */
+const iconMarkup = {};
+function iconSvg(type) {
+  if (!iconMarkup[type]) {
+    const t = BARRIER_TYPES[type] || BARRIER_TYPES.ETC;
+    iconMarkup[type] = renderToStaticMarkup(createElement(t.icon, { size: 18, color: "#fff", strokeWidth: 2.4, "aria-hidden": "true" }));
+  }
+  return iconMarkup[type];
+}
+
+/**
+ * 카카오 지도 위 장벽 표시: 미리보기 지도와 같은 종류별 색·아이콘, 통행 불가 ✕, 고른 표시 강조·이름.
+ * 버튼이라 키보드(Tab·Enter)로도 고를 수 있다.
+ */
+function barrierMarkerElement(b, selected, onClick) {
+  const t = BARRIER_TYPES[b.type] || BARRIER_TYPES.ETC;
+  const name = b.placeName || "이름 없는 곳";
+  const size = selected ? 40 : 32;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("aria-pressed", String(selected));
+  button.setAttribute("aria-label", `${t.label}: ${name}${isBlocked(b) ? " (지금 지나갈 수 없음)" : ""}`);
+  button.style.cssText = "position:relative;display:block;padding:0;border:0;background:none;cursor:pointer";
+  button.innerHTML = `
+    <span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:${BARRIER_COLOR[b.type] || BARRIER_COLOR.ETC};border:3px solid #fff;box-shadow:0 0 0 ${selected ? 3 : 0}px #5a45ae, 0 1px 4px rgb(0 0 0 / .35)">${iconSvg(b.type)}</span>
+    ${isBlocked(b) ? '<span aria-hidden="true" style="position:absolute;top:-6px;right:-6px;display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:9999px;background:#a3302a;border:2px solid #fff;color:#fff;font:700 11px/1 sans-serif">✕</span>' : ""}
+    ${selected ? `<span aria-hidden="true" style="position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:4px;white-space:nowrap;font:700 13px/1.2 sans-serif;color:#18181b;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff">${escapeHtml(name)}</span>` : ""}`;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
 function PreviewBarrierMap({ barriers, selectedId, onSelect }) {
