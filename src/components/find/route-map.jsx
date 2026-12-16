@@ -92,10 +92,19 @@ function KakaoRouteMap({ origin, destination, routes, selectedId }) {
             part.coords.forEach(([lat, lng]) => bounds.extend(new kakao.maps.LatLng(lat, lng)));
           }
         }
-        for (const p of [origin, destination].filter(Boolean)) {
-          const marker = new kakao.maps.Marker({ map: map.current, position: new kakao.maps.LatLng(p.lat, p.lng), title: p.name });
-          drawn.current.push(marker);
-          bounds.extend(new kakao.maps.LatLng(p.lat, p.lng));
+        // 출발지(보라 원)·도착지(핀)를 미리보기 지도와 같은 모양으로 구분해서 그린다
+        for (const [p, kind] of [[origin, "origin"], [destination, "destination"]]) {
+          if (!p) continue;
+          const position = new kakao.maps.LatLng(p.lat, p.lng);
+          drawn.current.push(new kakao.maps.CustomOverlay({
+            map: map.current,
+            position,
+            content: endpointElement(kind, p.name),
+            xAnchor: 0.5,
+            yAnchor: kind === "origin" ? 0.5 : 1,
+            zIndex: 3,
+          }));
+          bounds.extend(position);
         }
         const points = [origin, destination].filter(Boolean);
         if (routes.length || points.length > 1) map.current.setBounds(bounds, 40, 40, 40, 40);
@@ -109,6 +118,17 @@ function KakaoRouteMap({ origin, destination, routes, selectedId }) {
 
   if (failed) return <PreviewMap origin={origin} destination={destination} routes={routes} selectedId={selectedId} />;
   return <div ref={box} className="absolute inset-0" role="region" aria-label="경로 지도" />;
+}
+
+/** 카카오 지도 위 출발·도착 표시 (미리보기 지도의 원·핀과 같은 모양). 이름은 마우스를 올리면 보인다. */
+function endpointElement(kind, name) {
+  const el = document.createElement("div");
+  el.title = `${kind === "origin" ? "출발" : "도착"}: ${name}`;
+  el.innerHTML =
+    kind === "origin"
+      ? '<span style="display:block;width:22px;height:22px;border-radius:9999px;background:#8b78d6;border:4px solid #fff;box-shadow:0 1px 4px rgb(0 0 0 / .35)"></span>'
+      : '<svg width="34" height="42" viewBox="-17 -40 34 42" style="display:block;filter:drop-shadow(0 1px 2px rgb(0 0 0 / .35))"><path d="M0 0c-10-10-16-16-16-24a16 16 0 0 1 32 0c0 8-6 14-16 24z" fill="#5a45ae" stroke="#fff" stroke-width="3"/><circle cy="-24" r="5.5" fill="#fff"/></svg>';
+  return el;
 }
 
 /** 지도 키 없이 보는 미리보기 지도 */

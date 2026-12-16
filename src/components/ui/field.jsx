@@ -1,21 +1,38 @@
 "use client";
 
 import { cloneElement, useId } from "react";
+import { CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "h-12 w-full rounded-lg border border-zinc-200 bg-white px-3 text-[0.9375rem] shadow-xs outline-none placeholder:text-zinc-400 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30";
+  "h-12 w-full rounded-lg border border-zinc-200 bg-white px-3 text-[0.9375rem] shadow-xs outline-none placeholder:text-zinc-400 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 aria-[invalid=true]:border-[#a3302a]";
 
-/** 라벨 + 입력칸 묶음. 도움말은 입력칸 이름에 섞이지 않게 aria-describedby 로 따로 연결한다. */
-export function Field({ label, hint, children, className }) {
+/**
+ * 라벨 + 입력칸 묶음. 도움말은 입력칸 이름에 섞이지 않게 aria-describedby 로 따로 연결한다.
+ * error 가 있으면 칸 바로 아래에 보여주고 aria-invalid 로 표시한다.
+ */
+export function Field({ label, hint, error, children, className }) {
   const id = useId();
   const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [error && errorId, hint && hintId].filter(Boolean).join(" ") || undefined;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label htmlFor={id} className="text-sm font-semibold text-zinc-700">{label}</label>
-      {cloneElement(children, { id, "aria-describedby": hint ? hintId : undefined })}
+      {cloneElement(children, { id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
       {hint && <span id={hintId} className="text-[0.8125rem] text-zinc-500">{hint}</span>}
     </div>
+  );
+}
+
+/** 칸 옆 오류 문구 (Field 밖의 묶음에서도 같은 모양으로 쓴다) */
+export function FieldError({ id, children }) {
+  return (
+    <p id={id} className="flex items-center gap-1.5 text-sm font-semibold text-[#a3302a]">
+      <CircleAlert size={16} className="shrink-0" aria-hidden="true" />
+      {children}
+    </p>
   );
 }
 

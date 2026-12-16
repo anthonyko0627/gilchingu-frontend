@@ -6,6 +6,7 @@ import Logo from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { SLOPE_LEVELS } from "@/lib/slope";
 import { DEFAULT_CONDITION, completeOnboarding, skipOnboarding, useStore } from "@/lib/store";
+import { rovingProps } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 
 /** 이동 방식마다 처음 골라 둘 경사 기준 (사용자가 바꿀 수 있음) */
@@ -22,17 +23,18 @@ const STEPS = ["이동 방식", "경사 기준", "피할 것"];
  * 첫 실행 온보딩 3단계: 이동 방식 → 경사 기준 → 피할 것.
  * 마치면 이동 조건을 저장하고, 길 찾기 화면이 이 조건으로 시작한다.
  */
-export default function Onboarding({ onDone, allowSkip = true }) {
+export default function Onboarding({ onDone, allowSkip = true, focusOnMount = false }) {
   const saved = useStore();
   const [step, setStep] = useState(0);
   const [mobility, setMobility] = useState(saved.mobility);
   const [condition, setCondition] = useState(saved.onboarded ? saved.condition : DEFAULT_CONDITION);
   const headingRef = useRef(null);
 
-  // 단계가 바뀌면 제목으로 포커스를 옮겨서 스크린리더가 새 질문을 읽게 한다
+  // 단계가 바뀌면 제목으로 포커스를 옮겨서 스크린리더가 새 질문을 읽게 한다.
+  // 창으로 띄울 때(focusOnMount)는 처음 질문에도 포커스를 둔다.
   useEffect(() => {
-    if (step > 0) headingRef.current?.focus();
-  }, [step]);
+    if (step > 0 || focusOnMount) headingRef.current?.focus();
+  }, [step, focusOnMount]);
 
   function chooseMobility(m) {
     setMobility(m.value);
@@ -76,17 +78,24 @@ export default function Onboarding({ onDone, allowSkip = true }) {
       {step === 0 && (
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 flex flex-col gap-1">
-            <span className="text-2xl font-bold tracking-tight">어떻게 이동하세요?</span>
+            <span ref={headingRef} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">어떻게 이동하세요?</span>
             <span className="text-[0.9375rem] text-zinc-600">이동 방식에 맞춰 경사 기준을 먼저 골라 드릴게요.</span>
           </legend>
-          <div className="grid grid-cols-2 gap-3">
-            {MOBILITY.map((m) => {
+          <div role="radiogroup" aria-label="이동 방식" className="grid grid-cols-2 gap-3">
+            {MOBILITY.map((m, i) => {
               const on = mobility === m.value;
               return (
                 <button
                   key={m.value}
                   type="button"
-                  aria-pressed={on}
+                  role="radio"
+                  aria-checked={on}
+                  {...rovingProps({
+                    index: i,
+                    selectedIndex: MOBILITY.findIndex((x) => x.value === mobility),
+                    count: MOBILITY.length,
+                    onSelect: (n) => chooseMobility(MOBILITY[n]),
+                  })}
                   onClick={() => chooseMobility(m)}
                   className={cn(
                     "flex min-h-28 flex-col items-start gap-2 rounded-2xl border p-4 text-left transition-colors",
@@ -178,7 +187,7 @@ export default function Onboarding({ onDone, allowSkip = true }) {
 export function SlopeLevelPicker({ value, onChange }) {
   return (
     <div role="radiogroup" aria-label="최대 경사 단계" className="flex flex-col gap-2">
-      {SLOPE_LEVELS.map((s) => {
+      {SLOPE_LEVELS.map((s, i) => {
         const on = value === s.level;
         return (
           <button
@@ -186,6 +195,12 @@ export function SlopeLevelPicker({ value, onChange }) {
             type="button"
             role="radio"
             aria-checked={on}
+            {...rovingProps({
+              index: i,
+              selectedIndex: SLOPE_LEVELS.findIndex((x) => x.level === value),
+              count: SLOPE_LEVELS.length,
+              onSelect: (n) => onChange(SLOPE_LEVELS[n].level),
+            })}
             onClick={() => onChange(s.level)}
             className={cn(
               "flex min-h-14 items-center gap-3 rounded-xl border px-4 py-2.5 text-left transition-colors",
