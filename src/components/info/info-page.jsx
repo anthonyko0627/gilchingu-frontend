@@ -15,7 +15,7 @@ import { cn, formatDate, formatDistance } from "@/lib/utils";
 
 /** 처음에 보여주는 개수와, 더 보기를 누를 때마다 늘리는 개수 */
 const INITIAL = 5;
-const STEP = 10;
+const STEP = 5;
 
 /** 장소도 지도 범위도 없을 때 거리를 재는 기준 (지원 지역 가운데, 안양시청) */
 const AREA_CENTER = { name: "안양시청", lat: 37.3943, lng: 126.9568 };

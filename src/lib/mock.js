@@ -65,18 +65,6 @@ export function mockRoutes({ origin, destination, condition }) {
     : { noMatchingRoute: false, routes: [gentle, steep] };
 }
 
-/** 이동장벽 가짜 데이터 (barrier 테이블과 같은 모양). 서버 API가 생기면 GET /api/barriers 로 바꾼다. */
-export const mockBarriers = [
-  { id: 1, type: "ELEVATOR", placeName: "평촌역 1번 출구 엘리베이터", lat: 37.3943, lng: 126.9637, detail: "지상 ↔ 대합실", available: true, source: "PUBLIC_DATA", updatedAt: "2026-11-20T09:00:00" },
-  { id: 2, type: "ELEVATOR", placeName: "범계역 4번 출구 엘리베이터", lat: 37.3898, lng: 126.9507, detail: "점검 중 (12/08까지)", available: false, source: "REPORT", updatedAt: "2026-12-02T15:10:00" },
-  { id: 3, type: "ELEVATOR", placeName: "평촌중앙공원 지하보도 엘리베이터", lat: 37.3901, lng: 126.9615, detail: "지하보도 양쪽 출입구", available: true, source: "PUBLIC_DATA", updatedAt: "2026-11-28T10:00:00" },
-  { id: 4, type: "STAIRS", placeName: "안양시청 후문 계단", lat: 37.3949, lng: 126.9575, detail: "계단 14칸, 옆 경사로 없음", available: true, source: "PUBLIC_DATA", updatedAt: "2026-11-20T09:00:00" },
-  { id: 5, type: "STAIRS", placeName: "안양역 2번 출구 계단", lat: 37.4012, lng: 126.9232, detail: "계단 32칸, 엘리베이터는 1번 출구", available: true, source: "PUBLIC_DATA", updatedAt: "2026-11-20T09:00:00" },
-  { id: 6, type: "CURB", placeName: "관평로170번길 횡단보도", lat: 37.3912, lng: 126.9619, detail: "보도 턱 약 6cm", available: true, source: "REPORT", updatedAt: "2026-12-01T18:30:00" },
-  { id: 7, type: "CURB", placeName: "안양중앙시장 남문 앞", lat: 37.3981, lng: 126.9219, detail: "보도 턱 약 8cm, 노점 때문에 보도 폭 좁음", available: true, source: "REPORT", updatedAt: "2026-11-25T11:00:00" },
-  { id: 8, type: "CONSTRUCTION", placeName: "시민대로 보도 공사", lat: 37.3935, lng: 126.9545, detail: "보도 한쪽 통행 막힘 (12/15까지)", available: false, source: "PUBLIC_DATA", updatedAt: "2026-12-03T08:00:00" },
-];
-
 /** 관리자 화면 예시 제보 (제보 API가 생기기 전 화면 확인용) */
 export const SAMPLE_REPORTS = [
   { id: "s27", no: 27, type: "ELEVATOR_BROKEN", placeName: "평촌역 3번 출구", content: "3번 출구 엘리베이터가 점검 중이라 멈춰 있어요.", hasPhoto: true, status: "CHECKING", createdAt: "2026-12-02T10:14:00+09:00", reporter: "gilchingu01" },
