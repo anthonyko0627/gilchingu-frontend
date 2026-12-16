@@ -1,17 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CircleCheck, CircleX, Info, Megaphone } from "lucide-react";
+import { CircleCheck, CircleX, Info, Megaphone, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/field";
+import { Card, inputClass } from "@/components/ui/field";
 import BarrierMap, { BarrierLegend } from "@/components/info/barrier-map";
 import { getBarriers, getSlopeLevels } from "@/lib/api";
 import { BARRIER_TYPES, SOURCE_LABEL } from "@/lib/barrier";
 import { SLOPE_LEVELS } from "@/lib/slope";
 import { useStore } from "@/lib/store";
 import { cn, formatDate } from "@/lib/utils";
+
+/** 목록을 한 번에 보여주는 개수. 더 보기를 누를 때마다 이만큼 늘린다. */
+const PAGE = 20;
 
 const FILTERS = [{ key: "ALL", label: "전체" }, ...["ELEVATOR", "STAIRS", "CURB", "CONSTRUCTION"].map((k) => ({ key: k, label: BARRIER_TYPES[k].label }))];
 
@@ -22,6 +25,8 @@ export default function InfoPage() {
   const [selectedId, setSelectedId] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState("");
+  const [visible, setVisible] = useState(PAGE);
   const myLevel = useStore((s) => s.condition.maxSlopeLevel);
   const onboarded = useStore((s) => s.onboarded);
 
@@ -51,13 +56,33 @@ export default function InfoPage() {
     };
   }, [attempt]);
 
-  const shown = (barriers || []).filter((b) => filter === "ALL" || b.type === filter);
+  const q = query.trim().toLowerCase();
+  const shown = (barriers || []).filter(
+    (b) => (filter === "ALL" || b.type === filter) && (!q || `${b.placeName || ""} ${b.detail || ""}`.toLowerCase().includes(q)),
+  );
+  const listed = shown.slice(0, visible);
 
-  // 지도에서 표시를 누르면 목록의 그 항목으로 스크롤한다
+  // 거르기·검색이 바뀌면 목록을 처음 개수로 되돌린다
+  useEffect(() => {
+    setVisible(PAGE);
+  }, [filter, q]);
+
+  // 지도에서 표시를 누르면 목록의 그 항목으로 스크롤한다 (아직 안 펼친 항목이면 거기까지 펼친다)
+  const scrollTarget = useRef(null);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
   const selectFromMap = useCallback((id) => {
     setSelectedId(id);
-    document.getElementById(`barrier-${id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const index = shownRef.current.findIndex((b) => b.id === id);
+    if (index >= 0) setVisible((v) => Math.max(v, Math.ceil((index + 1) / PAGE) * PAGE));
+    scrollTarget.current = id;
   }, []);
+  useEffect(() => {
+    if (scrollTarget.current == null) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(`barrier-${scrollTarget.current}`)?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    scrollTarget.current = null;
+  });
 
   return (
     <main className="mx-auto flex w-full max-w-[75rem] flex-1 flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
@@ -138,6 +163,33 @@ export default function InfoPage() {
             ))}
           </div>
 
+          <div className="flex h-11 items-center gap-2 rounded-lg border border-zinc-200 bg-white pl-3 pr-1 shadow-xs focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/30">
+            <Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="장소 이름으로 찾기"
+              placeholder="장소 이름으로 찾기 (예: 평촌역)"
+              autoComplete="off"
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); setSelectedId(null); }}
+              className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-zinc-400 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="검색어 지우기"
+                onClick={() => setQuery("")}
+                className="flex size-9 shrink-0 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {/* 거르기·검색 결과 개수만 스크린리더에 알린다 (목록 전체를 다시 읽지 않게) */}
+          <p role="status" className="sr-only">
+            {barriers === null || loadError ? "" : `이동장벽 ${shown.length}곳`}
+          </p>
+
           <div className="flex flex-col gap-2">
             <div className="relative aspect-[20/9] overflow-hidden rounded-xl border border-zinc-200 bg-[#ebe8f1]">
               {barriers !== null && shown.length > 0 && (
@@ -157,40 +209,49 @@ export default function InfoPage() {
               <Button variant="outline" onClick={() => { setBarriers(null); setAttempt((n) => n + 1); }}>다시 시도</Button>
             </div>
           ) : shown.length === 0 ? (
-            <p className="py-6 text-center text-[0.9375rem] text-zinc-500">이 종류의 정보가 아직 없어요.</p>
+            <p className="py-6 text-center text-[0.9375rem] text-zinc-500">
+              {q ? `'${query.trim()}'에 맞는 곳이 없어요.` : "이 종류의 정보가 아직 없어요."}
+            </p>
           ) : (
-            <ul className="flex flex-col divide-y divide-zinc-100" aria-live="polite">
-              {shown.map((b) => {
-                const t = BARRIER_TYPES[b.type] || BARRIER_TYPES.ETC;
-                return (
-                  <li key={b.id} id={`barrier-${b.id}`} className="scroll-mt-20">
-                    <button
-                      type="button"
-                      aria-pressed={selectedId === b.id}
-                      onClick={() => setSelectedId(selectedId === b.id ? null : b.id)}
-                      className={cn(
-                        "-mx-2 flex w-[calc(100%+1rem)] gap-3 rounded-xl px-2 py-3 text-left transition-colors",
-                        selectedId === b.id ? "bg-brand-soft/70" : "hover:bg-zinc-50",
-                      )}
-                    >
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700">
-                        <t.icon size={20} aria-hidden="true" />
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="font-semibold">{b.placeName || "이름 없는 곳"}</span>
-                        <span className="text-[0.875rem] text-zinc-600">{b.detail}</span>
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <AvailabilityBadge barrier={b} />
-                          <span className="text-[0.8125rem] text-zinc-500">
-                            {SOURCE_LABEL[b.source]} · {formatDate(b.updatedAt)} 기준
+            <>
+              <ul className="flex flex-col divide-y divide-zinc-100">
+                {listed.map((b) => {
+                  const t = BARRIER_TYPES[b.type] || BARRIER_TYPES.ETC;
+                  return (
+                    <li key={b.id} id={`barrier-${b.id}`} className="scroll-mt-20">
+                      <button
+                        type="button"
+                        aria-pressed={selectedId === b.id}
+                        onClick={() => setSelectedId(selectedId === b.id ? null : b.id)}
+                        className={cn(
+                          "-mx-2 flex w-[calc(100%+1rem)] gap-3 rounded-xl px-2 py-3 text-left transition-colors",
+                          selectedId === b.id ? "bg-brand-soft/70" : "hover:bg-zinc-50",
+                        )}
+                      >
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700">
+                          <t.icon size={20} aria-hidden="true" />
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="font-semibold">{b.placeName || "이름 없는 곳"}</span>
+                          <span className="text-[0.875rem] text-zinc-600">{b.detail}</span>
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <AvailabilityBadge barrier={b} />
+                            <span className="text-[0.8125rem] text-zinc-500">
+                              {SOURCE_LABEL[b.source]} · {formatDate(b.updatedAt)} 기준
+                            </span>
                           </span>
                         </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {shown.length > listed.length && (
+                <Button variant="outline" onClick={() => setVisible((v) => v + PAGE)} className="self-center">
+                  더 보기 <span className="font-medium text-zinc-500">({shown.length - listed.length}곳 남음)</span>
+                </Button>
+              )}
+            </>
           )}
           <p className="text-[0.8125rem] text-zinc-500">
             {process.env.NEXT_PUBLIC_USE_MOCK === "true"
