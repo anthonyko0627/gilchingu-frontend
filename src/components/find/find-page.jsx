@@ -122,14 +122,28 @@ export default function FindPage() {
 
           <div className="flex gap-2">
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <div className="flex h-12 items-center gap-2 rounded-lg border border-zinc-200 bg-white pl-3 shadow-xs">
-                <span className="size-2.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-[0.9375rem]">{origin.name}</span>
-                <Button variant="ghost" size="icon" onClick={locate} aria-label="현재 위치로 출발지 정하기">
-                  <LocateFixed size={20} aria-hidden="true" />
-                </Button>
-              </div>
-              <PlaceSearch value={destination} onSelect={setDestination} onClear={clearDestination} near={origin} />
+              <PlaceSearch
+                kind="origin"
+                label="출발지"
+                value={origin}
+                onSelect={setOrigin}
+                near={origin}
+                leading={<span className="size-2.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
+                trailing={
+                  <Button variant="ghost" size="icon" onClick={locate} aria-label="현재 위치로 출발지 정하기">
+                    <LocateFixed size={20} aria-hidden="true" />
+                  </Button>
+                }
+              />
+              <PlaceSearch
+                kind="destination"
+                label="도착지"
+                value={destination}
+                onSelect={setDestination}
+                onClear={clearDestination}
+                near={origin}
+                leading={<Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />}
+              />
             </div>
             <Button
               variant="outline"
@@ -207,8 +221,11 @@ export default function FindPage() {
   );
 }
 
-/** 도착지 검색: 입력하면 아래로 결과 목록이 열린다 (키보드 위·아래·Enter 가능) */
-function PlaceSearch({ value, onSelect, onClear, near }) {
+/**
+ * 출발지·도착지 검색: 입력하면 아래로 결과 목록이 열린다 (키보드 위·아래·Enter 가능).
+ * 고르지 않고 칸을 벗어나면 지금 정해진 장소 이름으로 되돌린다.
+ */
+function PlaceSearch({ kind, label, value, onSelect, onClear, near, leading, trailing }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
@@ -227,8 +244,14 @@ function PlaceSearch({ value, onSelect, onClear, near }) {
     setItems([]);
     setStatus("idle");
     setOpen(false);
-    onClear();
+    onClear?.();
     inputRef.current?.focus();
+  }
+
+  function onBlur() {
+    setOpen(false);
+    setActive(-1);
+    if (value && query !== value.name) setQuery(value.name);
   }
 
   function onChange(e) {
@@ -280,26 +303,32 @@ function PlaceSearch({ value, onSelect, onClear, near }) {
   return (
     <div className="relative">
       <div className="flex h-12 items-center gap-2 rounded-lg border border-zinc-200 bg-white pl-3 pr-1 shadow-xs focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/30">
-        <Search size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />
+        {leading}
         <input
           ref={inputRef}
           role="combobox"
           aria-expanded={open && status !== "idle"}
-          aria-controls="place-results"
-          aria-activedescendant={active >= 0 ? `place-${active}` : undefined}
-          aria-label="도착지 검색"
-          placeholder="도착지를 검색하세요"
+          aria-controls={`${kind}-results`}
+          aria-activedescendant={active >= 0 ? `${kind}-${active}` : undefined}
+          aria-label={`${label} 검색`}
+          placeholder={`${label}를 검색하세요`}
           value={query}
           onChange={onChange}
           onKeyDown={onKeyDown}
-          onFocus={() => query && setOpen(true)}
+          onFocus={(e) => {
+            e.target.select();
+            if (query && query !== value?.name) setOpen(true);
+          }}
+          onBlur={onBlur}
           className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-zinc-400 focus-visible:outline-none"
         />
-        {query && (
-          <Button variant="ghost" size="icon" aria-label="도착지 지우기" onClick={clear}>
+        {/* 도착지는 언제든 지울 수 있고, 출발지는 다른 곳을 입력하는 중에만 지우기 버튼을 보여준다 (출발지는 비워 둘 수 없음) */}
+        {query && (onClear || query !== value?.name) && (
+          <Button variant="ghost" size="icon" aria-label={`${label} 지우기`} onMouseDown={(e) => e.preventDefault()} onClick={clear}>
             <X size={18} aria-hidden="true" />
           </Button>
         )}
+        {trailing}
       </div>
       {open && status !== "idle" && (
         <div className="absolute inset-x-0 top-[calc(100%+6px)] z-20 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg">
@@ -313,11 +342,11 @@ function PlaceSearch({ value, onSelect, onClear, near }) {
           {status === "network" && <p className="p-4 text-sm text-zinc-600">서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
           {status === "error" && <p className="p-4 text-sm text-zinc-600">검색하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
           {status === "done" && (
-            <ul id="place-results" role="listbox" aria-label="검색 결과" className="max-h-80 overflow-y-auto py-1">
+            <ul id={`${kind}-results`} role="listbox" aria-label="검색 결과" className="max-h-80 overflow-y-auto py-1">
               {items.map((p, i) => (
                 <li
                   key={p.id}
-                  id={`place-${i}`}
+                  id={`${kind}-${i}`}
                   role="option"
                   aria-selected={i === active}
                   onMouseDown={(e) => e.preventDefault()}
