@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 const POLICIES = [
   { label: "서비스 이용약관", href: "/terms/service" },
   { label: "개인정보처리방침", href: "/terms/privacy", strong: true },
-  { label: "위치기반서비스 이용약관", href: "/terms/location" },
   { label: "불편 구간 제보", href: "/my/report" },
 ];
 
