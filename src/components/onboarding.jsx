@@ -6,6 +6,7 @@ import Logo from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { SLOPE_LEVELS } from "@/lib/slope";
 import { DEFAULT_CONDITION, completeOnboarding, skipOnboarding, useStore } from "@/lib/store";
+import { rovingProps } from "@/lib/roving";
 import { cn } from "@/lib/utils";
 
 /** 이동 방식마다 처음 골라 둘 경사 기준 (사용자가 바꿀 수 있음) */
@@ -80,14 +81,21 @@ export default function Onboarding({ onDone, allowSkip = true, focusOnMount = fa
             <span ref={headingRef} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">어떻게 이동하세요?</span>
             <span className="text-[0.9375rem] text-zinc-600">이동 방식에 맞춰 경사 기준을 먼저 골라 드릴게요.</span>
           </legend>
-          <div className="grid grid-cols-2 gap-3">
-            {MOBILITY.map((m) => {
+          <div role="radiogroup" aria-label="이동 방식" className="grid grid-cols-2 gap-3">
+            {MOBILITY.map((m, i) => {
               const on = mobility === m.value;
               return (
                 <button
                   key={m.value}
                   type="button"
-                  aria-pressed={on}
+                  role="radio"
+                  aria-checked={on}
+                  {...rovingProps({
+                    index: i,
+                    selectedIndex: MOBILITY.findIndex((x) => x.value === mobility),
+                    count: MOBILITY.length,
+                    onSelect: (n) => chooseMobility(MOBILITY[n]),
+                  })}
                   onClick={() => chooseMobility(m)}
                   className={cn(
                     "flex min-h-28 flex-col items-start gap-2 rounded-2xl border p-4 text-left transition-colors",
@@ -179,7 +187,7 @@ export default function Onboarding({ onDone, allowSkip = true, focusOnMount = fa
 export function SlopeLevelPicker({ value, onChange }) {
   return (
     <div role="radiogroup" aria-label="최대 경사 단계" className="flex flex-col gap-2">
-      {SLOPE_LEVELS.map((s) => {
+      {SLOPE_LEVELS.map((s, i) => {
         const on = value === s.level;
         return (
           <button
@@ -187,6 +195,12 @@ export function SlopeLevelPicker({ value, onChange }) {
             type="button"
             role="radio"
             aria-checked={on}
+            {...rovingProps({
+              index: i,
+              selectedIndex: SLOPE_LEVELS.findIndex((x) => x.level === value),
+              count: SLOPE_LEVELS.length,
+              onSelect: (n) => onChange(SLOPE_LEVELS[n].level),
+            })}
             onClick={() => onChange(s.level)}
             className={cn(
               "flex min-h-14 items-center gap-3 rounded-xl border px-4 py-2.5 text-left transition-colors",
