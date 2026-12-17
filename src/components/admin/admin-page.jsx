@@ -432,7 +432,7 @@ function OsmImportCard() {
         </h2>
         <p className="text-[0.9375rem] text-zinc-600">
           안양시 안의 계단·엘리베이터·턱 정보를 OpenStreetMap에서 새로 가져와요. 예전에 가져온 OSM 정보는 지우고 바꾸며,
-          공공데이터나 제보로 등록한 장벽은 그대로 둬요. 30초~1분쯤 걸려요.
+          공공데이터나 제보로 등록한 장벽은 그대로 둬요. 이름까지 찾느라 1~3분쯤 걸려요.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">

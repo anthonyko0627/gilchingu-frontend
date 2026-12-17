@@ -9,6 +9,15 @@ export const BARRIER_TYPES = {
   ETC: { label: "기타", icon: CircleHelp },
 };
 
+/** 지금 지나갈 수 없는 곳 (고장 난 엘리베이터, 통행 막힌 공사) */
+export const isBlocked = (b) => b.available === false;
+
+/**
+ * 같은 API(/api/barriers)로 오지만 작동하는 엘리베이터는 길을 막는 게 아니라 도와주는 편의시설이다.
+ * 고장 나면 그 길을 못 쓰게 되니 이동장벽으로 본다.
+ */
+export const isFacility = (b) => b.type === "ELEVATOR" && !isBlocked(b);
+
 /** 제보 종류 (report.type) */
 export const REPORT_TYPES = [
   { value: "STEEP", label: "경사가 표시와 달라요", icon: TriangleAlert },
@@ -27,7 +36,10 @@ export const REPORT_STATUS = {
   REJECTED: { label: "반영 안 됨", variant: "danger" },
 };
 
-export const SOURCE_LABEL = { PUBLIC_DATA: "공공데이터", REPORT: "제보" };
+export const SOURCE_LABEL = { PUBLIC_DATA: "공공데이터", REPORT: "제보", OSM: "OpenStreetMap" };
+
+/** 설명에서 OpenStreetMap 관리 번호("OSM way/123")를 뺀다. 관리자가 원본을 찾을 때만 쓰는 값이다 */
+export const barrierDetail = (b) => (b.detail || "").replace(/(^| · )OSM (node|way|relation)\/\d+$/, "");
 
 /** 표처럼 좁은 곳에 쓰는 짧은 제보 종류 이름 */
 export const REPORT_TYPE_SHORT = {

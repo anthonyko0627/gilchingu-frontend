@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, inputClass } from "@/components/ui/field";
 import BarrierMap, { BarrierLegend } from "@/components/info/barrier-map";
 import { getBarriers, getSlopeLevels, searchPlaces } from "@/lib/api";
-import { BARRIER_TYPES, SOURCE_LABEL } from "@/lib/barrier";
+import { BARRIER_TYPES, SOURCE_LABEL, barrierDetail, isFacility } from "@/lib/barrier";
 import { SLOPE_LEVELS } from "@/lib/slope";
 import { useStore } from "@/lib/store";
 import { cn, formatDate, formatDistance } from "@/lib/utils";
@@ -29,11 +29,23 @@ function distanceM(a, b) {
 
 const inBounds = (b, r) => b.lat >= r.south && b.lat <= r.north && b.lng >= r.west && b.lng <= r.east;
 
-const FILTERS = [{ key: "ALL", label: "전체" }, ...["ELEVATOR", "STAIRS", "CURB", "CONSTRUCTION"].map((k) => ({ key: k, label: BARRIER_TYPES[k].label }))];
+/** 길을 막는 것과 도와주는 것을 나눠서 보여준다 */
+const GROUPS = [
+  { key: "BARRIER", label: "이동장벽", description: "지나가기 어렵거나 막힌 곳이에요. 고장 난 엘리베이터도 여기에 나와요." },
+  { key: "FACILITY", label: "편의시설", description: "계단 대신 쓸 수 있는 엘리베이터예요." },
+];
+
+/** 이동장벽 거르기. 편의시설은 지금 엘리베이터뿐이라 거르기가 없다 */
+const FILTERS = [
+  { key: "ALL", label: "전체" },
+  ...["STAIRS", "CURB", "CONSTRUCTION"].map((k) => ({ key: k, label: BARRIER_TYPES[k].label })),
+  { key: "ELEVATOR", label: "고장 난 엘리베이터" },
+];
 
 export default function InfoPage() {
   const [levels, setLevels] = useState(SLOPE_LEVELS);
   const [barriers, setBarriers] = useState(null);
+  const [group, setGroup] = useState("BARRIER");
   const [filter, setFilter] = useState("ALL");
   const [selectedId, setSelectedId] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -68,7 +80,7 @@ export default function InfoPage() {
       .catch((e) => {
         if (!alive) return;
         setBarriers([]);
-        setLoadError(e?.code === "OFFLINE" ? "인터넷이 끊겨 있어요. 연결되면 다시 시도해 주세요." : "이동장벽 정보를 불러오지 못했어요.");
+        setLoadError(e?.code === "OFFLINE" ? "인터넷이 끊겨 있어요. 연결되면 다시 시도해 주세요." : "이동장벽·편의시설 정보를 불러오지 못했어요.");
       });
     return () => {
       alive = false;
@@ -76,7 +88,12 @@ export default function InfoPage() {
   }, [attempt]);
 
   // 지도에는 고른 종류 전체를 표시하고, 목록에는 지도에 보이는 범위 안의 곳만 기준점에서 가까운 순으로 보여준다
-  const filtered = useMemo(() => (barriers || []).filter((b) => filter === "ALL" || b.type === filter), [barriers, filter]);
+  const groups = useMemo(() => {
+    const all = barriers || [];
+    return { BARRIER: all.filter((b) => !isFacility(b)), FACILITY: all.filter(isFacility) };
+  }, [barriers]);
+  const { label: groupLabel, description: groupDescription } = GROUPS.find((g) => g.key === group);
+  const filtered = useMemo(() => groups[group].filter((b) => filter === "ALL" || b.type === filter), [groups, group, filter]);
   const origin = (fromPlace && place) || view?.center || place || AREA_CENTER;
   const shown = (view ? filtered.filter((b) => inBounds(b, view.bounds)) : filtered)
     .map((b) => ({ ...b, distanceM: distanceM(origin, b) }))
@@ -87,7 +104,7 @@ export default function InfoPage() {
   // 거르기·장소·지도 범위가 바뀌면 목록을 처음 개수로 되돌린다
   useEffect(() => {
     setVisible(INITIAL);
-  }, [filter, place, view]);
+  }, [group, filter, place, view]);
 
   // 더 보기: 새로 나온 첫 항목으로 포커스를 옮겨 이어서 볼 수 있게 한다. 접기: 더 보기 버튼으로 포커스.
   const focusIndex = useRef(null);
@@ -128,7 +145,7 @@ export default function InfoPage() {
     <main className="mx-auto flex w-full max-w-[75rem] flex-1 flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold tracking-tight">경사·장벽 정보</h1>
-        <p className="text-[0.9375rem] text-zinc-600">길친구가 경로를 고를 때 쓰는 경사 기준과, 안양시의 계단·단차·엘리베이터 정보예요.</p>
+        <p className="text-[0.9375rem] text-zinc-600">길친구가 경로를 고를 때 쓰는 경사 기준과, 안양시의 이동장벽(계단·단차·공사)과 편의시설(엘리베이터) 정보예요.</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr] lg:items-start">
@@ -177,7 +194,7 @@ export default function InfoPage() {
 
         <Card aria-labelledby="barrier-title">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id="barrier-title" className="text-lg font-bold">이동장벽</h2>
+            <h2 id="barrier-title" className="text-lg font-bold">이동장벽·편의시설</h2>
             <Link
               href="/my/report"
               className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 px-3 text-sm font-semibold hover:bg-zinc-50"
@@ -186,36 +203,56 @@ export default function InfoPage() {
               틀린 정보 제보
             </Link>
           </div>
-          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label="종류로 거르기">
-            {FILTERS.map((f) => (
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1" role="group" aria-label="이동장벽·편의시설 고르기">
+            {GROUPS.map((g) => (
               <button
-                key={f.key}
+                key={g.key}
                 type="button"
-                aria-pressed={filter === f.key}
-                onClick={() => { setFilter(f.key); setSelectedId(null); }}
+                aria-pressed={group === g.key}
+                onClick={() => { setGroup(g.key); setFilter("ALL"); setSelectedId(null); }}
                 className={cn(
-                  "inline-flex h-10 shrink-0 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors",
-                  filter === f.key ? "border-brand bg-brand-soft text-brand-ink" : "border-zinc-200 text-zinc-600 hover:bg-zinc-50",
+                  "flex min-h-11 flex-wrap items-center justify-center gap-x-1.5 rounded-lg px-2 text-[0.9375rem] font-semibold transition-colors",
+                  group === g.key ? "bg-white text-brand-ink shadow-xs" : "text-zinc-600 hover:text-zinc-900",
                 )}
               >
-                {f.label}
+                {g.label}
+                {barriers !== null && !loadError && <span className="text-sm font-medium tabular-nums">{groups[g.key].length}곳</span>}
               </button>
             ))}
           </div>
+          <p className="text-[0.875rem] text-zinc-600">{groupDescription}</p>
+          {group === "BARRIER" && (
+            <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label="이동장벽 종류로 거르기">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  aria-pressed={filter === f.key}
+                  onClick={() => { setFilter(f.key); setSelectedId(null); }}
+                  className={cn(
+                    "inline-flex h-10 shrink-0 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors",
+                    filter === f.key ? "border-brand bg-brand-soft text-brand-ink" : "border-zinc-200 text-zinc-600 hover:bg-zinc-50",
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <NearPlace value={place} onChange={(p) => { setPlace(p); setFromPlace(!!p); setSelectedId(null); }} />
           {/* 거르기·검색 결과 개수만 스크린리더에 알린다 (목록 전체를 다시 읽지 않게) */}
           <p role="status" className="sr-only">
-            {barriers === null || loadError ? "" : `${view ? "지도에 보이는 " : ""}이동장벽 ${shown.length}곳`}
+            {barriers === null || loadError ? "" : `${view ? "지도에 보이는 " : ""}${groupLabel} ${shown.length}곳`}
           </p>
 
           <div className="flex flex-col gap-2">
             <div className="relative aspect-[20/9] overflow-hidden rounded-xl border border-zinc-200 bg-[#ebe8f1]">
               {barriers !== null && filtered.length > 0 && (
-                <BarrierMap barriers={listed} area={filtered} selectedId={selectedId} onSelect={selectFromMap} focus={place} nearCount={INITIAL} onViewChange={onViewChange} />
+                <BarrierMap label={groupLabel} barriers={listed} area={filtered} selectedId={selectedId} onSelect={selectFromMap} focus={place} nearCount={INITIAL} onViewChange={onViewChange} />
               )}
             </div>
-            <BarrierLegend />
+            <BarrierLegend types={group === "FACILITY" ? ["ELEVATOR"] : ["STAIRS", "CURB", "CONSTRUCTION", "ELEVATOR"]} blocked={group === "BARRIER"} />
           </div>
 
           {barriers === null ? (
@@ -262,7 +299,7 @@ export default function InfoPage() {
                             <span className="min-w-0 font-semibold">{b.placeName || "이름 없는 곳"}</span>
                             <span className="ml-auto shrink-0 text-[0.8125rem] tabular-nums text-zinc-500">{formatDistance(Math.round(b.distanceM))}</span>
                           </span>
-                          <span className="text-[0.875rem] text-zinc-600">{b.detail}</span>
+                          {barrierDetail(b) && <span className="text-[0.875rem] text-zinc-600">{barrierDetail(b)}</span>}
                           <span className="flex flex-wrap items-center gap-1.5">
                             <AvailabilityBadge barrier={b} />
                             <span className="text-[0.8125rem] text-zinc-500">
@@ -342,7 +379,7 @@ function NearPlace({ value, onChange }) {
       >
         <MapPin size={18} className="shrink-0 text-zinc-500" aria-hidden="true" />
         <input
-          aria-label="장소 근처 장벽 보기"
+          aria-label="장소 근처 이동장벽·편의시설 보기"
           placeholder="어디 근처를 볼까요? (예: 평촌역)"
           autoComplete="off"
           value={query}

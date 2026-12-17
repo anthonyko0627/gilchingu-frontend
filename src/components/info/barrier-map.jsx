@@ -4,7 +4,7 @@ import MapAttribution from "@/components/common/map-attribution";
 import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { KAKAO_KEY, loadKakao } from "@/components/find/route-map";
-import { BARRIER_TYPES } from "@/lib/barrier";
+import { BARRIER_TYPES, isBlocked } from "@/lib/barrier";
 
 /** 종류별 표시 색 (모양·아이콘도 함께 달라서 색만으로 구분하지 않는다) */
 export const BARRIER_COLOR = {
@@ -15,31 +15,28 @@ export const BARRIER_COLOR = {
   ETC: "#71717a",
 };
 
-/** 지금 지나갈 수 없는 장벽 (고장 난 엘리베이터, 통행 막힌 공사) */
-export const isBlocked = (b) => b.available === false;
-
 /**
- * 이동장벽 위치 지도. 카카오 키가 있으면 카카오 지도, 없으면 미리보기 지도.
+ * 이동장벽·편의시설 위치 지도. label: 무엇의 지도인지 (화면 낭독기용). 카카오 키가 있으면 카카오 지도, 없으면 미리보기 지도.
  * barriers: 지도에 표시할 곳 (목록에 보이는 곳과 같게). area: 처음·종류를 바꿀 때 한눈에 보이게 맞출 전체 범위.
  * 표시를 누르면 목록에서 그 항목을 고른다.
  * 카카오 지도는 움직임이 끝날 때마다 onViewChange({ center, bounds, byUser }) 로 보이는 범위를 알려 준다
  * (byUser: 사용자가 직접 움직였는지). focus 장소를 주면 그 장소와 가장 가까운 nearCount 곳이 보이게 맞춘다.
  */
-export default function BarrierMap({ barriers, area = barriers, selectedId, onSelect, focus, nearCount = 5, onViewChange }) {
+export default function BarrierMap({ label, barriers, area = barriers, selectedId, onSelect, focus, nearCount = 5, onViewChange }) {
   // 출처 표시는 카카오 지도·미리보기 지도 모두에
   return (
     <>
       {KAKAO_KEY ? (
-        <KakaoBarrierMap barriers={barriers} area={area} selectedId={selectedId} onSelect={onSelect} focus={focus} nearCount={nearCount} onViewChange={onViewChange} />
+        <KakaoBarrierMap label={label} barriers={barriers} area={area} selectedId={selectedId} onSelect={onSelect} focus={focus} nearCount={nearCount} onViewChange={onViewChange} />
       ) : (
-        <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
+        <PreviewBarrierMap label={label} barriers={barriers} selectedId={selectedId} onSelect={onSelect} />
       )}
       <MapAttribution />
     </>
   );
 }
 
-function KakaoBarrierMap({ barriers, area, selectedId, onSelect, focus, nearCount, onViewChange }) {
+function KakaoBarrierMap({ label, barriers, area, selectedId, onSelect, focus, nearCount, onViewChange }) {
   const box = useRef(null);
   const map = useRef(null);
   const drawn = useRef([]);
@@ -130,8 +127,8 @@ function KakaoBarrierMap({ barriers, area, selectedId, onSelect, focus, nearCoun
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kakao, selectedId]);
 
-  if (failed) return <PreviewBarrierMap barriers={barriers} selectedId={selectedId} onSelect={onSelect} />;
-  return <div ref={box} className="absolute inset-0" role="region" aria-label="이동장벽 위치 지도" />;
+  if (failed) return <PreviewBarrierMap label={label} barriers={barriers} selectedId={selectedId} onSelect={onSelect} />;
+  return <div ref={box} className="absolute inset-0" role="region" aria-label={`${label} 위치 지도`} />;
 }
 
 /** 카카오 지도의 지금 보이는 범위 */
@@ -181,7 +178,7 @@ function escapeHtml(text) {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-function PreviewBarrierMap({ barriers, selectedId, onSelect }) {
+function PreviewBarrierMap({ label, barriers, selectedId, onSelect }) {
   const W = 1000;
   const H = 450; // 지도 칸의 가로세로 비율(aspect-[20/9])과 맞춘다
   const project = useMemo(() => {
@@ -210,7 +207,7 @@ function PreviewBarrierMap({ barriers, selectedId, onSelect }) {
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="xMidYMid meet"
       role="group"
-      aria-label="이동장벽 위치 미리보기 지도. 아래 목록과 같은 내용이에요."
+      aria-label={`${label} 위치 미리보기 지도. 아래 목록과 같은 내용이에요.`}
     >
       <rect width={W} height={H} fill="#ebe8f1" />
       <g stroke="#ffffff" strokeLinecap="round" fill="none" aria-hidden="true">
@@ -262,11 +259,11 @@ function PreviewBarrierMap({ barriers, selectedId, onSelect }) {
   );
 }
 
-/** 지도 아래 범례 */
-export function BarrierLegend() {
+/** 지도 아래 범례. types: 이 지도에 나올 수 있는 종류, blocked: ✕ 표시 설명도 보여줄지 */
+export function BarrierLegend({ types, blocked }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[0.8125rem] text-zinc-600" aria-label="지도 표시 설명">
-      {["ELEVATOR", "STAIRS", "CURB", "CONSTRUCTION"].map((k) => {
+      {types.map((k) => {
         const t = BARRIER_TYPES[k];
         return (
           <li key={k} className="inline-flex items-center gap-1.5">
@@ -277,10 +274,12 @@ export function BarrierLegend() {
           </li>
         );
       })}
-      <li className="inline-flex items-center gap-1.5">
-        <span className="flex size-5 items-center justify-center rounded-full bg-[#a3302a] text-[0.6875rem] font-bold text-white" aria-hidden="true">✕</span>
-        지금 지나갈 수 없음
-      </li>
+      {blocked && (
+        <li className="inline-flex items-center gap-1.5">
+          <span className="flex size-5 items-center justify-center rounded-full bg-[#a3302a] text-[0.6875rem] font-bold text-white" aria-hidden="true">✕</span>
+          지금 지나갈 수 없음
+        </li>
+      )}
     </ul>
   );
 }
