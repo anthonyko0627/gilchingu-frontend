@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { keepSame } from "@/lib/keep-same.mjs";
 
 /**
  * 이 기기에 저장하는 사용자 데이터 (localStorage).
@@ -39,12 +40,13 @@ function load() {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
       const saved = JSON.parse(raw);
-      state = {
+      // 다른 탭이 저장해서 다시 읽을 때, 안 바뀐 항목까지 새 값이 되면 탭끼리 길 찾기를 끝없이 되풀이한다
+      state = keepSame(state, {
         ...INITIAL,
         ...saved,
         condition: { ...DEFAULT_CONDITION, ...saved.condition },
         settings: { ...INITIAL.settings, ...saved.settings },
-      };
+      });
     }
   } catch {
     state = INITIAL;
@@ -65,7 +67,7 @@ function persist() {
 
 function set(updater) {
   load();
-  state = { ...state, ...updater(state) };
+  state = { ...state, ...keepSame(state, updater(state)) };
   persist();
   listeners.forEach((l) => l());
 }

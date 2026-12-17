@@ -5,13 +5,14 @@ import Link from "next/link";
 import * as Select from "@radix-ui/react-select";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowUpDown, Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, House, Info, MapPin,
+  ArrowUpDown, Bookmark, BookmarkCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, House, Info, MapPin,
   Search, SlidersHorizontal, TriangleAlert, WifiOff, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import SlopeBar, { ReliabilityLegend, SlopeChip, isEstimated } from "@/components/slope-bar";
+import SlopeBar, { ReliabilityLegend, SlopeChip } from "@/components/slope-bar";
 import RouteMap from "@/components/find/route-map";
+import RouteGuide from "@/components/find/route-guide";
 import Onboarding from "@/components/onboarding";
 import StorageNote from "@/components/common/storage-note";
 import { ApiError, searchPlaces, searchRoutes } from "@/lib/api";
@@ -198,7 +199,7 @@ export default function FindPage() {
                 onRelax={() => setCondition((c) => ({ ...c, maxSlopeLevel: Math.min(5, c.maxSlopeLevel + 1) }))}
               />
             )}
-            {selected && <RouteSteps route={selected} origin={origin} destination={destination} />}
+            {selected && <RouteSteps route={selected} origin={origin} destination={destination} condition={condition} />}
           </div>
         </div>
       </div>
@@ -721,24 +722,14 @@ function Results({ data, selectedId, onSelect, condition, onRelax }) {
   );
 }
 
-function RouteSteps({ route, origin, destination }) {
+function RouteSteps({ route, origin, destination, condition }) {
   const savedPlaces = useStore((s) => s.savedPlaces);
   const [savedRouteId, setSavedRouteId] = useState(null);
   const placeSaved = isPlaceSaved(savedPlaces, destination);
   const routeSaved = savedRouteId === `${route.id}:${destination?.lat},${destination?.lng}`;
   return (
-    <section aria-label="구간 안내" className="flex flex-col gap-2 border-t border-zinc-200 pt-4">
-      <SectionReliability sections={route.sections} />
-      <h2 className="mt-2 font-bold">구간 안내</h2>
-      <ol className="flex flex-col">
-        {route.steps.map((s, i) => (
-          <li key={i} className="flex items-start gap-3 border-b border-zinc-100 py-2.5 last:border-0">
-            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-bold text-zinc-700">{i + 1}</span>
-            <span className="flex-1 text-[0.9375rem]">{s.description}</span>
-            <span className="text-[0.8125rem] text-zinc-500">{formatDistance(s.distanceM)}</span>
-          </li>
-        ))}
-      </ol>
+    <section aria-label="가는 길 안내" className="flex flex-col gap-2 border-t border-zinc-200 pt-4">
+      <RouteGuide route={route} origin={origin} destination={destination} condition={condition} />
       <div className="flex gap-2">
         <Button
           variant="primary"
@@ -764,30 +755,6 @@ function RouteSteps({ route, origin, destination }) {
       </p>
       {!routeSaved && <StorageNote />}
     </section>
-  );
-}
-
-/** 구간별 경사와 신뢰도: 단계 · 거리 · 확인됨/추정 */
-function SectionReliability({ sections }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <h2 className="font-bold">구간별 경사</h2>
-      <ol className="flex flex-col gap-1.5">
-        {sections.map((s, i) => {
-          const est = isEstimated(s);
-          return (
-            <li key={i} className="flex min-h-10 items-center gap-3 rounded-lg bg-zinc-50 px-3 py-1.5">
-              <span className="w-12 shrink-0 text-[0.8125rem] font-semibold text-zinc-500">{i + 1}구간</span>
-              <span className="flex-1"><SlopeChip level={s.level} /></span>
-              <span className="text-[0.8125rem] tabular-nums text-zinc-600">{formatDistance(s.distanceM)}</span>
-              <Badge variant={est ? "warn" : "brand"} className="w-16 justify-center">
-                {est ? "추정" : (<><CircleCheck size={14} aria-hidden="true" />확인됨</>)}
-              </Badge>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
   );
 }
 

@@ -36,9 +36,13 @@ export function mockRoutes({ origin, destination, condition }) {
     ],
     path: path(origin, destination, (origin.lng + destination.lng) / 2 - 0.002),
     steps: [
-      { description: "시민대로 보도를 따라 직진", distanceM: 300, facility: "11" },
-      { description: "오른쪽 골목으로 오르막", distanceM: 330, facility: "11" },
-      { description: "도착지 방향으로 직진", distanceM: 200, facility: "11" },
+      // 실제 서버와 같은 T맵 문구 모양 ("길 이름, 거리". 이름이 없으면 ", 거리")
+      { description: "시민대로, 160m", distanceM: 160, facility: "11" },
+      { description: "보행자도로, 20m", distanceM: 20, facility: "15" },
+      { description: "시민대로, 120m", distanceM: 120, facility: "11" },
+      { description: "관평로, 330m", distanceM: 330, facility: "11" },
+      { description: "보행자도로, 180m", distanceM: 180, facility: "11" },
+      { description: ", 20m", distanceM: 20, facility: "15" },
     ],
   };
   const gentle = {
@@ -51,10 +55,11 @@ export function mockRoutes({ origin, destination, condition }) {
     ],
     path: path(origin, destination, Math.max(origin.lng, destination.lng) + 0.004),
     steps: [
-      { description: "시민대로 보도를 따라 직진", distanceM: 450, facility: "11" },
-      { description: "왼쪽 보도로 완만한 오르막", distanceM: 300, facility: "11" },
-      { description: "○○ 지하보도 엘리베이터 이용 (11/28 기준 이용 가능)", distanceM: 40, facility: "14" },
-      { description: "평촌중앙공원 방향으로 직진 후 도착", distanceM: 510, facility: "11" },
+      { description: "시민대로, 430m", distanceM: 430, facility: "11" },
+      { description: "보행자도로, 20m", distanceM: 20, facility: "15" },
+      { description: "평촌대로, 300m", distanceM: 300, facility: "11" },
+      { description: ", 40m", distanceM: 40, facility: "14" },
+      { description: "보행자도로, 510m", distanceM: 510, facility: "11" },
     ],
   };
   if (max <= 1) {
