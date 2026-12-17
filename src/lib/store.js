@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { keepSame } from "@/lib/keep-same.mjs";
+import { samePlace, sameTrip } from "@/lib/same-place.mjs";
+import { clearTrip } from "@/lib/trip.mjs";
 
 /**
  * 이 기기에 저장하는 사용자 데이터 (localStorage).
@@ -105,7 +107,6 @@ export function useHydrated() {
 }
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const placeKey = (p) => p.roadAddress || p.address || `${p.lat},${p.lng}`;
 
 // ---------- 서버 연결 ----------
 //
@@ -224,7 +225,7 @@ export function acceptTerms({ notify: notifyOn }) {
 /** 같은 주소는 한 번만 저장 (DB uk_saved_place_address). 반환: "saved" | "duplicate" */
 export function savePlace(place, alias) {
   load();
-  if (state.savedPlaces.some((p) => placeKey(p) === placeKey(place))) return "duplicate";
+  if (isPlaceSaved(state.savedPlaces, place)) return "duplicate";
   const item = {
     id: newId(),
     alias: (alias || place.name).slice(0, 30),
@@ -245,7 +246,7 @@ export function savePlace(place, alias) {
 }
 
 export function isPlaceSaved(savedPlaces, place) {
-  return !!place && savedPlaces.some((p) => placeKey(p) === placeKey(place));
+  return savedPlaces.some((p) => samePlace(p, place));
 }
 
 export function renamePlace(id, alias) {
@@ -264,7 +265,13 @@ export function deletePlace(id) {
 
 const pick = (p) => ({ name: p.name, roadAddress: p.roadAddress || p.address || "", lat: p.lat, lng: p.lng });
 
+/**
+ * 같은 출발지·도착지는 한 번만 저장한다. 저장한 경로는 열 때마다 길을 다시 찾으므로 여러 개 있어도 결과가 같다.
+ * 반환: "saved" | "duplicate"
+ */
 export function saveRoute({ origin, destination, route, name }) {
+  load();
+  if (isRouteSaved(state.savedRoutes, origin, destination)) return "duplicate";
   const item = {
     id: newId(),
     name: (name || `${origin.name} → ${destination.name}`).slice(0, 30),
@@ -283,6 +290,11 @@ export function saveRoute({ origin, destination, route, name }) {
       set((s) => ({ savedRoutes: s.savedRoutes.map((r) => (r.id === item.id ? { ...saved, sections: item.sections } : r)) })),
     rollback: () => set((s) => ({ savedRoutes: s.savedRoutes.filter((r) => r.id !== item.id) })),
   });
+  return "saved";
+}
+
+export function isRouteSaved(savedRoutes, origin, destination) {
+  return savedRoutes.some((r) => sameTrip(r, { origin, destination }));
 }
 
 export function renameRoute(id, name) {
@@ -302,7 +314,7 @@ export function deleteRoute(id) {
 /** 같은 출발·도착이면 맨 위로 올리고, 20개까지만 남긴다 */
 export function addRecentRoute(origin, destination) {
   set((s) => {
-    const same = (r) => placeKey(r.origin) === placeKey(origin) && placeKey(r.destination) === placeKey(destination);
+    const same = (r) => sameTrip(r, { origin, destination });
     const item = { id: newId(), origin: pick(origin), destination: pick(destination), searchedAt: new Date().toISOString() };
     return { recentRoutes: [item, ...s.recentRoutes.filter((r) => !same(r))].slice(0, RECENT_MAX) };
   });
@@ -407,6 +419,7 @@ export function getAccessToken() {
  * - 예시 계정: 계정 연결만 끊고 이 기기 데이터는 남긴다.
  */
 export function signOut() {
+  if ((load(), state).session?.accessToken) clearTrip();
   set((s) =>
     s.session?.accessToken
       ? { ...INITIAL, onboarded: s.onboarded, settings: { ...INITIAL.settings, fontSize: s.settings.fontSize } }
@@ -416,5 +429,6 @@ export function signOut() {
 
 /** 회원 탈퇴: 계정과 이 기기의 저장 데이터를 모두 지운다. 글자 크기만 남긴다 (화면이 갑자기 작아지지 않게). */
 export function deleteAccount() {
+  clearTrip();
   set((s) => ({ ...INITIAL, settings: { ...INITIAL.settings, fontSize: s.settings.fontSize } }));
 }

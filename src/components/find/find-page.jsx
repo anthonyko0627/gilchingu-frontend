@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import SlopeBar, { ReliabilityLegend, SlopeChip } from "@/components/slope-bar";
+import ElevatorIcon from "@/components/icons/elevator-icon";
 import RouteMap from "@/components/find/route-map";
 import RouteGuide from "@/components/find/route-guide";
 import Onboarding from "@/components/onboarding";
@@ -20,10 +21,11 @@ import { SEARCH_CENTER } from "@/lib/mock";
 import { countCautions } from "@/lib/route-steps.mjs";
 import { canSearchRoute, originFromRecent, shouldShowSaved } from "@/lib/place-picker.mjs";
 import { placeFromParams } from "@/lib/route-link";
+import { readTrip, resumeTrip, writeTrip } from "@/lib/trip.mjs";
 import { useOnline } from "@/lib/network";
 import { SLOPE_LEVELS } from "@/lib/slope";
 import {
-  addRecentRoute, isPlaceSaved, savePlace, saveRoute, useHydrated, useStore,
+  addRecentRoute, getStoreState, isPlaceSaved, isRouteSaved, savePlace, saveRoute, useHydrated, useStore,
 } from "@/lib/store";
 import { rovingProps } from "@/lib/roving";
 import { cn, formatDateTime, formatDistance } from "@/lib/utils";
@@ -42,18 +44,45 @@ export default function FindPage() {
   const [state, setState] = useState({ status: "idle" }); // idle | loading | done | error
   const [selectedId, setSelectedId] = useState(null);
 
-  // 저장해 둔 이동 조건으로 시작한다 (브라우저에서 저장 데이터를 읽은 뒤, 그리고 마이페이지·온보딩에서 바뀌었을 때)
+  // 저장 화면에서 "길 찾기"로 넘어왔으면(?to=…&from=…) 그 장소로, 아니면 이 탭에서 보던 길 찾기를 이어서 보여준다
+  const resumed = useRef(null); // 이어 쓰는 길 찾기
+  const opened = useRef(false);
+  const appliedCondition = useRef(null); // 마지막으로 반영한 저장 조건
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (hydrated) setCondition(storedCondition);
-  }, [hydrated, storedCondition]);
-
-  // 저장 화면에서 "길 찾기"로 넘어온 경우 (?to=…&from=…)
-  useEffect(() => {
+    if (!hydrated) return;
+    const first = !opened.current;
+    opened.current = true;
     const to = placeFromParams(params, "to");
     const from = placeFromParams(params, "from");
-    if (from) setOrigin(from);
-    if (to) setDestination(to);
-  }, [params]);
+    if (from || to) {
+      if (from) setOrigin(from);
+      if (to) setDestination(to);
+      // 주소에 남겨 두면 장소를 바꾼 뒤 새로고침할 때 옛날 장소로 돌아간다
+      window.history.replaceState(null, "", window.location.pathname);
+    } else if (first) {
+      const trip = resumeTrip(readTrip(), getStoreState().condition);
+      resumed.current = trip;
+      if (trip) {
+        setOrigin(trip.origin);
+        setDestination(trip.destination);
+        if (trip.condition) setCondition(trip.condition);
+        if (trip.data) {
+          setState({ status: "done", data: trip.data, foundAt: trip.foundAt });
+          setSelectedId(trip.selectedId);
+        }
+      }
+    }
+    setReady(true);
+  }, [hydrated, params]);
+
+  // 저장해 둔 이동 조건으로 시작한다 (브라우저에서 저장 데이터를 읽은 뒤, 그리고 마이페이지·온보딩에서 바뀌었을 때)
+  useEffect(() => {
+    if (!hydrated || appliedCondition.current === storedCondition) return;
+    const first = appliedCondition.current === null;
+    appliedCondition.current = storedCondition;
+    if (!(first && resumed.current?.condition)) setCondition(storedCondition);
+  }, [hydrated, storedCondition]);
 
   // 조건을 빠르게 여러 번 바꾸면 늦게 온 옛날 응답이 새 결과를 덮어쓰지 않게, 마지막 요청만 반영한다
   const lastRequest = useRef(0);
@@ -63,7 +92,7 @@ export default function FindPage() {
     try {
       const data = await searchRoutes({ origin: from, destination: dest, condition: cond });
       if (id !== lastRequest.current) return;
-      setState({ status: "done", data });
+      setState({ status: "done", data, foundAt: Date.now() });
       setSelectedId(data.routes[0]?.id ?? null);
       addRecentRoute(from, dest);
     } catch (e) {
@@ -73,8 +102,22 @@ export default function FindPage() {
   }, []);
 
   useEffect(() => {
-    if (canSearchRoute(origin, destination) && hydrated) runSearch(destination, condition, origin);
-  }, [destination, condition, origin, runSearch, hydrated]);
+    if (!ready || !canSearchRoute(origin, destination)) return;
+    // 이어서 보여주는 결과가 있으면 장소나 조건을 바꾸기 전까지 다시 찾지 않는다
+    const r = resumed.current;
+    if (r?.data && r.origin === origin && r.destination === destination && r.condition === condition) return;
+    runSearch(destination, condition, origin);
+  }, [destination, condition, origin, runSearch, ready]);
+
+  // 다른 메뉴에 다녀오거나 새로고침해도 이어서 볼 수 있게 이 탭에 남긴다
+  useEffect(() => {
+    if (!ready) return;
+    const done = state.status === "done";
+    writeTrip({
+      origin, destination, condition, storedCondition,
+      data: done ? state.data : null, foundAt: done ? state.foundAt : null, selectedId: done ? selectedId : null,
+    });
+  }, [ready, origin, destination, condition, storedCondition, state, selectedId]);
 
   // 인터넷이 끊겨서 못 찾았으면, 다시 연결되는 순간 자동으로 다시 찾는다
   const online = useOnline();
@@ -509,6 +552,7 @@ function ConditionChips({ condition, onChange }) {
           ["preferElevator", "엘리베이터 우선"],
         ].map(([key, label]) => (
           <button key={key} type="button" aria-pressed={condition[key]} onClick={() => toggle(key)} className={cn(chip, condition[key] ? on : off)}>
+            {key === "preferElevator" && <ElevatorIcon size={18} aria-hidden="true" />}
             {label}
           </button>
         ))}
@@ -737,9 +781,9 @@ function Results({ data, selectedId, onSelect, condition, onRelax }) {
 
 function RouteSteps({ route, origin, destination, condition }) {
   const savedPlaces = useStore((s) => s.savedPlaces);
-  const [savedRouteId, setSavedRouteId] = useState(null);
+  const savedRoutes = useStore((s) => s.savedRoutes);
   const placeSaved = isPlaceSaved(savedPlaces, destination);
-  const routeSaved = savedRouteId === `${route.id}:${destination?.lat},${destination?.lng}`;
+  const routeSaved = isRouteSaved(savedRoutes, origin, destination);
   return (
     <section aria-label="가는 길 안내" className="flex flex-col gap-2 border-t border-zinc-200 pt-4">
       <RouteGuide route={route} origin={origin} destination={destination} condition={condition} />
@@ -749,13 +793,10 @@ function RouteSteps({ route, origin, destination, condition }) {
           size="lg"
           className="flex-1"
           disabled={routeSaved}
-          onClick={() => {
-            saveRoute({ origin, destination, route });
-            setSavedRouteId(`${route.id}:${destination.lat},${destination.lng}`);
-          }}
+          onClick={() => saveRoute({ origin, destination, route })}
         >
           {routeSaved ? <BookmarkCheck size={20} aria-hidden="true" /> : <Bookmark size={20} aria-hidden="true" />}
-          {routeSaved ? "경로를 저장했어요" : "이 경로 저장"}
+          {routeSaved ? "저장한 경로" : "이 경로 저장"}
         </Button>
         <Button variant="outline" size="lg" disabled={placeSaved} onClick={() => savePlace(destination)}>
           {placeSaved ? "저장한 장소" : "도착지 저장"}

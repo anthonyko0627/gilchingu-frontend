@@ -116,9 +116,10 @@ export function positionOnPath(path, lat, lng) {
 }
 
 /**
- * 경로 → 안내 목록 [{ kind, title, distanceM, crossings, steep: { level, distanceM } | null, caution, barriers }]
+ * 경로 → 안내 목록 [{ kind, title, distanceM, crossings, steep: { level, distanceM } | null, caution, barriers, elevators }]
  * caution: 짧은 급경사가 있을 수 있는 길인지
  * barriers: 그 길에 있는 이동장벽 (쓸 수 있는 엘리베이터는 장벽이 아니므로 뺀다)
+ * elevators: 그 길 근처에서 쓸 수 있는 엘리베이터
  * steepFrom: 이 단계부터 경사를 표시한다
  * kind: "walk"(길) 또는 "facility"(다리·지하보도·육교·계단…)
  */
@@ -127,14 +128,15 @@ export function summarizeSteps(route, steepFrom = 3) {
   const stepTotal = items.reduce((sum, x) => sum + x.distanceM, 0) || 1;
   const sections = route.sections || [];
   const sectionTotal = sections.reduce((sum, s) => sum + s.distanceM, 0);
-  const barriers = (route.path?.length > 1 ? route.barriers || [] : [])
-    .filter((b) => b.type !== "ELEVATOR" || b.available === false)
+  const places = (route.path?.length > 1 ? route.barriers || [] : [])
     .map((b) => ({ ...b, at: positionOnPath(route.path, b.lat, b.lng) }));
   let walked = 0;
   return items.map((x, i) => {
     const from = walked / stepTotal;
     walked += x.distanceM;
     const to = i === items.length - 1 ? Infinity : walked / stepTotal;
+    const here = places.filter((b) => b.at >= from && b.at < to);
+    const usable = (b) => b.type === "ELEVATOR" && b.available !== false;
     return {
       kind: x.kind,
       facility: x.facility,
@@ -143,7 +145,8 @@ export function summarizeSteps(route, steepFrom = 3) {
       crossings: x.crossings,
       steep: steepIn(from, walked / stepTotal, sections, sectionTotal, steepFrom),
       caution: cautionIn(from, walked / stepTotal, sections, sectionTotal),
-      barriers: barriers.filter((b) => b.at >= from && b.at < to),
+      barriers: here.filter((b) => !usable(b)),
+      elevators: here.filter(usable),
     };
   });
 }

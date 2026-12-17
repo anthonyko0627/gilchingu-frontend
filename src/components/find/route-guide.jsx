@@ -1,4 +1,5 @@
 import { Footprints, MapPin, TriangleAlert } from "lucide-react";
+import ElevatorIcon from "@/components/icons/elevator-icon";
 import { SlopeChip } from "@/components/slope-bar";
 import { BARRIER_TYPES } from "@/lib/barrier";
 import { distanceByLevel, summarizeSteps } from "@/lib/route-steps.mjs";
@@ -98,6 +99,15 @@ function GuideStep({ step }) {
           짧은 급경사가 있을 수 있어요
         </p>
       )}
+      {step.elevators.map((b) => (
+        <p key={b.id} className="mt-1 flex w-fit items-center gap-2 rounded-lg bg-brand-soft py-1.5 pl-1.5 pr-3 text-brand-ink">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-brand-strong text-white"><ElevatorIcon size={26} aria-hidden="true" /></span>
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[0.9375rem] font-semibold">근처에 엘리베이터 있음</span>
+            {b.placeName && <span className="text-[0.8125rem] text-zinc-700">{b.placeName}</span>}
+          </span>
+        </p>
+      ))}
       {step.barriers.map((b) => {
         const t = BARRIER_TYPES[b.type] || BARRIER_TYPES.ETC;
         return (
