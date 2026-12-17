@@ -46,7 +46,7 @@ test("짧은 급경사 주의는 그 길에만 붙고, 이어진 구간은 한 �
 test("안내가 없어도 오류가 나지 않는다", () => assert.deepEqual(summarizeSteps({}), []));
 test("단계별 거리를 합친다", () =>
   assert.deepEqual(distanceByLevel([{ level: 2, distanceM: 10 }, { level: 1, distanceM: 5 }, { level: 2, distanceM: 7 }]), [{ level: 1, distanceM: 5 }, { level: 2, distanceM: 17 }]));
-test("이동장벽은 지나는 길에 붙고, 쓸 수 있는 엘리베이터는 빠진다", () => {
+test("이동장벽은 지나는 길에 붙고, 쓸 수 있는 엘리베이터는 따로 나온다", () => {
   const path = [[37.39, 126.95], [37.39, 126.96], [37.40, 126.96]];
   const at = (type, lat, lng, available = true) => ({ type, lat, lng, available });
   const list = summarizeSteps({
@@ -54,4 +54,5 @@ test("이동장벽은 지나는 길에 붙고, 쓸 수 있는 엘리베이터는
     barriers: [at("STAIRS", 37.3901, 126.955), at("CURB", 37.4001, 126.96), at("ELEVATOR", 37.39, 126.951), at("ELEVATOR", 37.395, 126.96, false)],
   });
   assert.deepEqual(list.map((x) => x.barriers.map((b) => b.type)), [["STAIRS"], ["CURB", "ELEVATOR"]]);
+  assert.deepEqual(list.map((x) => x.elevators.length), [1, 0]);
 });

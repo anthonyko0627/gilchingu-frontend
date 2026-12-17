@@ -2,6 +2,7 @@
 
 import MapAttribution from "@/components/common/map-attribution";
 import { useEffect, useMemo, useRef, useState } from "react";
+import ElevatorIcon, { elevatorSvg } from "@/components/icons/elevator-icon";
 import { splitPathBySections } from "@/lib/geo";
 import { slopeOf } from "@/lib/slope";
 import { SEARCH_CENTER } from "@/lib/mock";
@@ -94,6 +95,16 @@ function KakaoRouteMap({ origin, destination, routes, selectedId }) {
             part.coords.forEach(([lat, lng]) => bounds.extend(new kakao.maps.LatLng(lat, lng)));
           }
         }
+        for (const b of elevatorsOf(routes, selectedId)) {
+          drawn.current.push(new kakao.maps.CustomOverlay({
+            map: map.current,
+            position: new kakao.maps.LatLng(b.lat, b.lng),
+            content: elevatorElement(b),
+            xAnchor: 0.5,
+            yAnchor: 0.5,
+            zIndex: 2,
+          }));
+        }
         // 출발지(보라 원)·도착지(핀)를 미리보기 지도와 같은 모양으로 구분해서 그린다
         for (const [p, kind] of [[origin, "origin"], [destination, "destination"]]) {
           if (!p) continue;
@@ -130,6 +141,21 @@ function endpointElement(kind, name) {
     kind === "origin"
       ? '<span style="display:block;width:22px;height:22px;border-radius:9999px;background:#8b78d6;border:4px solid #fff;box-shadow:0 1px 4px rgb(0 0 0 / .35)"></span>'
       : '<svg width="34" height="42" viewBox="-17 -40 34 42" style="display:block;filter:drop-shadow(0 1px 2px rgb(0 0 0 / .35))"><path d="M0 0c-10-10-16-16-16-24a16 16 0 0 1 32 0c0 8-6 14-16 24z" fill="#5a45ae" stroke="#fff" stroke-width="3"/><circle cy="-24" r="5.5" fill="#fff"/></svg>';
+  return el;
+}
+
+/** 고른 경로 근처 엘리베이터 (고장 난 곳도 표시해서 헛걸음하지 않게 한다) */
+const elevatorsOf = (routes, selectedId) => (routes.find((r) => r.id === selectedId)?.barriers || []).filter((b) => b.type === "ELEVATOR");
+const elevatorLabel = (b) => `${b.placeName || "엘리베이터"}${b.available === false ? " (이용 불가)" : ""}`;
+const elevatorColor = (b) => (b.available === false ? "#a3302a" : "#6d58c7");
+
+function elevatorElement(b) {
+  const el = document.createElement("div");
+  el.title = elevatorLabel(b);
+  el.setAttribute("role", "img");
+  el.setAttribute("aria-label", elevatorLabel(b));
+  el.style.cssText = `display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;border:3px solid #fff;background:${elevatorColor(b)};box-shadow:0 1px 4px rgb(0 0 0 / .35)`;
+  el.innerHTML = elevatorSvg(24, "#fff");
   return el;
 }
 
@@ -190,6 +216,16 @@ function PreviewMap({ origin, destination, routes, selectedId }) {
             </g>
           );
         });
+      })}
+      {elevatorsOf(routes, selectedId).map((b) => {
+        const [x, y] = project([b.lat, b.lng]);
+        return (
+          <g key={b.id} transform={`translate(${x} ${y})`}>
+            <title>{elevatorLabel(b)}</title>
+            <rect x="-18" y="-18" width="36" height="36" rx="10" fill={elevatorColor(b)} stroke="#fff" strokeWidth="3" />
+            <ElevatorIcon x="-12" y="-12" color="#fff" />
+          </g>
+        );
       })}
       {o && <circle cx={o[0]} cy={o[1]} r="11" fill="#8b78d6" stroke="#fff" strokeWidth="4" />}
       {d && (

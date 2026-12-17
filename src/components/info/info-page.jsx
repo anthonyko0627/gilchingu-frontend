@@ -291,9 +291,15 @@ export default function InfoPage() {
                           selectedId === b.id ? "bg-brand-soft/70" : "hover:bg-zinc-50",
                         )}
                       >
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700">
-                          <t.icon size={20} aria-hidden="true" />
-                        </span>
+                        {b.type === "ELEVATOR" ? (
+                          <span className={cn("flex size-14 shrink-0 items-center justify-center rounded-xl text-white", b.available ? "bg-brand-strong" : "bg-[#a3302a]")}>
+                            <t.icon size={34} aria-hidden="true" />
+                          </span>
+                        ) : (
+                          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700">
+                            <t.icon size={20} aria-hidden="true" />
+                          </span>
+                        )}
                         <span className="flex min-w-0 flex-1 flex-col gap-1">
                           <span className="flex items-baseline gap-2">
                             <span className="min-w-0 font-semibold">{b.placeName || "이름 없는 곳"}</span>
@@ -415,9 +421,9 @@ function NearPlace({ value, onChange }) {
 function AvailabilityBadge({ barrier }) {
   if (barrier.type === "ELEVATOR") {
     return barrier.available ? (
-      <Badge variant="brand"><CircleCheck size={14} aria-hidden="true" />이용 가능</Badge>
+      <Badge variant="brand" className="text-sm font-semibold"><CircleCheck size={16} aria-hidden="true" />이용 가능</Badge>
     ) : (
-      <Badge variant="danger"><CircleX size={14} aria-hidden="true" />이용 불가</Badge>
+      <Badge variant="danger" className="text-sm font-semibold"><CircleX size={16} aria-hidden="true" />이용 불가</Badge>
     );
   }
   if (barrier.type === "CONSTRUCTION") {

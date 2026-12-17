@@ -148,7 +148,7 @@ const iconMarkup = {};
 function iconSvg(type) {
   if (!iconMarkup[type]) {
     const t = BARRIER_TYPES[type] || BARRIER_TYPES.ETC;
-    iconMarkup[type] = renderToStaticMarkup(createElement(t.icon, { size: 18, color: "#fff", strokeWidth: 2.4, "aria-hidden": "true" }));
+    iconMarkup[type] = renderToStaticMarkup(createElement(t.icon, { size: type === "ELEVATOR" ? 28 : 18, color: "#fff", strokeWidth: 2.4, "aria-hidden": "true" }));
   }
   return iconMarkup[type];
 }
@@ -160,14 +160,16 @@ function iconSvg(type) {
 function barrierMarkerElement(b, selected, onClick) {
   const t = BARRIER_TYPES[b.type] || BARRIER_TYPES.ETC;
   const name = b.placeName || "이름 없는 곳";
-  const size = selected ? 40 : 32;
+  // 엘리베이터는 찾아가서 쓰는 곳이라 더 크게, 안내판처럼 네모나게 그린다
+  const elevator = b.type === "ELEVATOR";
+  const size = (elevator ? 44 : 32) + (selected ? 8 : 0);
   const button = document.createElement("button");
   button.type = "button";
   button.setAttribute("aria-pressed", String(selected));
   button.setAttribute("aria-label", `${t.label}: ${name}${isBlocked(b) ? " (지금 지나갈 수 없음)" : ""}`);
   button.style.cssText = "position:relative;display:block;padding:0;border:0;background:none;cursor:pointer";
   button.innerHTML = `
-    <span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:9999px;background:${BARRIER_COLOR[b.type] || BARRIER_COLOR.ETC};border:3px solid #fff;box-shadow:0 0 0 ${selected ? 3 : 0}px #5a45ae, 0 1px 4px rgb(0 0 0 / .35)">${iconSvg(b.type)}</span>
+    <span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:${elevator ? "12px" : "9999px"};background:${BARRIER_COLOR[b.type] || BARRIER_COLOR.ETC};border:3px solid #fff;box-shadow:0 0 0 ${selected ? 3 : 0}px #5a45ae, 0 1px 4px rgb(0 0 0 / .35)">${iconSvg(b.type)}</span>
     ${isBlocked(b) ? '<span aria-hidden="true" style="position:absolute;top:-6px;right:-6px;display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:9999px;background:#a3302a;border:2px solid #fff;color:#fff;font:700 11px/1 sans-serif">✕</span>' : ""}
     ${selected ? `<span aria-hidden="true" style="position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:4px;white-space:nowrap;font:700 13px/1.2 sans-serif;color:#18181b;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff">${escapeHtml(name)}</span>` : ""}`;
   button.addEventListener("click", onClick);
@@ -267,8 +269,8 @@ export function BarrierLegend({ types, blocked }) {
         const t = BARRIER_TYPES[k];
         return (
           <li key={k} className="inline-flex items-center gap-1.5">
-            <span className="flex size-5 items-center justify-center rounded-full text-white" style={{ background: BARRIER_COLOR[k] }}>
-              <t.icon size={12} aria-hidden="true" />
+            <span className={k === "ELEVATOR" ? "flex size-7 items-center justify-center rounded-lg text-white" : "flex size-5 items-center justify-center rounded-full text-white"} style={{ background: BARRIER_COLOR[k] }}>
+              <t.icon size={k === "ELEVATOR" ? 18 : 12} aria-hidden="true" />
             </span>
             {t.label}
           </li>

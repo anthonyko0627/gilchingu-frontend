@@ -1,8 +1,9 @@
-import { ArrowUpFromLine, Construction, Footprints, MoveVertical, TriangleAlert, CircleHelp } from "lucide-react";
+import { ArrowUpFromLine, Construction, Footprints, TriangleAlert, CircleHelp } from "lucide-react";
+import ElevatorIcon from "@/components/icons/elevator-icon";
 
 /** 이동장벽 종류 (barrier.type) */
 export const BARRIER_TYPES = {
-  ELEVATOR: { label: "엘리베이터", icon: MoveVertical },
+  ELEVATOR: { label: "엘리베이터", icon: ElevatorIcon },
   STAIRS: { label: "계단", icon: Footprints },
   CURB: { label: "단차", icon: ArrowUpFromLine },
   CONSTRUCTION: { label: "공사", icon: Construction },
@@ -23,7 +24,7 @@ export const REPORT_TYPES = [
   { value: "STEEP", label: "경사가 표시와 달라요", icon: TriangleAlert },
   { value: "STAIRS", label: "계단이 있어요", icon: Footprints },
   { value: "CURB", label: "단차(턱)가 있어요", icon: ArrowUpFromLine },
-  { value: "ELEVATOR_BROKEN", label: "엘리베이터가 고장 났어요", icon: MoveVertical },
+  { value: "ELEVATOR_BROKEN", label: "엘리베이터가 고장 났어요", icon: ElevatorIcon },
   { value: "CONSTRUCTION", label: "공사 중이에요", icon: Construction },
   { value: "ETC", label: "기타", icon: CircleHelp },
 ];
