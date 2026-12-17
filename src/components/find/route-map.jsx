@@ -7,6 +7,8 @@ import { slopeOf } from "@/lib/slope";
 import { SEARCH_CENTER } from "@/lib/mock";
 
 export const KAKAO_KEY = process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY;
+/** 짧은 급경사가 있을 수 있는 구간의 점선 색 (경로 카드의 주의 문구와 같은 색) */
+const CAUTION_COLOR = "#8a4b0f";
 
 /**
  * 경로 지도.
@@ -79,12 +81,12 @@ function KakaoRouteMap({ origin, destination, routes, selectedId }) {
             });
             drawn.current.push(line);
             if (selected && part.estimated) {
-              // 추정 구간: 흰 점선을 겹쳐 확인된 구간과 구분
+              // 추정 구간: 흰 점선을 겹쳐 확인된 구간과 구분 (짧은 급경사 주의 구간은 진한 점선)
               drawn.current.push(new kakao.maps.Polyline({
                 map: map.current,
                 path: part.coords.map(([lat, lng]) => new kakao.maps.LatLng(lat, lng)),
                 strokeWeight: 3,
-                strokeColor: "#ffffff",
+                strokeColor: part.caution ? CAUTION_COLOR : "#ffffff",
                 strokeOpacity: 0.85,
                 strokeStyle: "shortdash",
               }));
@@ -183,7 +185,7 @@ function PreviewMap({ origin, destination, routes, selectedId }) {
               />
               {/* 추정 구간: 흰 점선을 겹쳐 확인된 구간과 구분 */}
               {selected && part.estimated && (
-                <polyline points={points} fill="none" stroke="#fff" strokeOpacity={0.85} strokeWidth={3} strokeDasharray="6 8" strokeLinejoin="round" />
+                <polyline points={points} fill="none" stroke={part.caution ? CAUTION_COLOR : "#fff"} strokeOpacity={0.85} strokeWidth={3} strokeDasharray="6 8" strokeLinejoin="round" />
               )}
             </g>
           );

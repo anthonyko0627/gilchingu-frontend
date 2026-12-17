@@ -17,6 +17,7 @@ import Onboarding from "@/components/onboarding";
 import StorageNote from "@/components/common/storage-note";
 import { ApiError, searchPlaces, searchRoutes } from "@/lib/api";
 import { SEARCH_CENTER } from "@/lib/mock";
+import { countCautions } from "@/lib/route-steps.mjs";
 import { canSearchRoute, originFromRecent, shouldShowSaved } from "@/lib/place-picker.mjs";
 import { placeFromParams } from "@/lib/route-link";
 import { useOnline } from "@/lib/network";
@@ -641,6 +642,8 @@ function TooClose({ destination }) {
 }
 
 function Results({ data, selectedId, onSelect, condition, onRelax }) {
+  // 경사는 맞는데 계단·장벽 때문에 조건에 안 맞을 수도 있다. 그때 경사 탓으로 안내하지 않는다
+  const tooSteep = data.routes.filter((r) => r.maxSlopeLevel > condition.maxSlopeLevel).length;
   return (
     <div className="flex flex-col gap-3">
       {data.noMatchingRoute && (
@@ -650,11 +653,13 @@ function Results({ data, selectedId, onSelect, condition, onRelax }) {
             <div>
               <h2 className="font-bold">조건에 맞는 길이 없어요</h2>
               <p className="text-sm text-zinc-700">
-                경사 {condition.maxSlopeLevel}단계 이하로만 가는 길을 찾지 못했어요. 아래 길은 조건을 넘는 구간이 있어요.
+                {tooSteep === data.routes.length
+                  ? `경사 ${condition.maxSlopeLevel}단계 이하로만 가는 길을 찾지 못했어요. 아래 길은 조건을 넘는 구간이 있어요.`
+                  : "모든 조건에 맞는 길을 찾지 못했어요. 아래 길마다 표시한 이유를 확인해 주세요."}
               </p>
             </div>
           </div>
-          {condition.maxSlopeLevel < 5 && (
+          {condition.maxSlopeLevel < 5 && tooSteep > 0 && (
             <Button variant="outline" size="sm" onClick={onRelax} className="self-start">
               경사 {condition.maxSlopeLevel + 1}단계까지 허용해서 다시 찾기
             </Button>
@@ -666,6 +671,7 @@ function Results({ data, selectedId, onSelect, condition, onRelax }) {
       <div role="radiogroup" aria-labelledby="route-options-title" className="flex flex-col gap-3">
         {data.routes.map((r, i) => {
           const selected = r.id === selectedId;
+          const cautions = countCautions(r.sections);
           return (
             <button
               key={r.id}
@@ -707,6 +713,12 @@ function Results({ data, selectedId, onSelect, condition, onRelax }) {
                   {w}
                 </span>
               ))}
+              {cautions > 0 && (
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-[#8a4b0f]">
+                  <TriangleAlert size={16} className="shrink-0" aria-hidden="true" />
+                  짧은 급경사가 있을 수 있는 곳 {cautions}곳
+                </span>
+              )}
             </button>
           );
         })}
@@ -714,7 +726,8 @@ function Results({ data, selectedId, onSelect, condition, onRelax }) {
       <p className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-[0.8125rem] text-zinc-600">
         <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>
-          <b>확인됨</b>은 현장이나 공공데이터로 확인한 구간, <b>추정</b>(빗금)은 고도 데이터로 계산한 구간이라 실제와 조금 다를 수 있어요. 다르면{" "}
+          <b>확인됨</b>은 현장이나 공공데이터로 확인한 구간, <b>추정</b>(빗금)은 고도 데이터로 계산한 구간이라 실제와 조금 다를 수 있어요.{" "}
+          <b>짧은 급경사</b>는 평균 경사는 내 조건에 맞지만 짧게 재면 더 가파르게 나온 곳이에요. 실제와 다르면{" "}
           <Link href="/my/report" className="font-semibold text-brand-ink underline underline-offset-2">제보해 주세요</Link>.
         </span>
       </p>
@@ -774,6 +787,13 @@ function SlopeLegend() {
           <path d="M1 4H19" stroke="#fff" strokeWidth="2" strokeDasharray="3 3" />
         </svg>
         추정
+      </span>
+      <span className="flex items-center gap-1.5 px-1 text-xs text-zinc-700">
+        <svg width="20" height="8" aria-hidden="true" className="shrink-0">
+          <path d="M1 4H19" stroke="#d4d4d8" strokeWidth="6" strokeLinecap="round" />
+          <path d="M1 4H19" stroke="#8a4b0f" strokeWidth="2" strokeDasharray="3 3" />
+        </svg>
+        <span><span className="hidden sm:inline">짧은 </span>급경사 주의</span>
       </span>
     </div>
   );

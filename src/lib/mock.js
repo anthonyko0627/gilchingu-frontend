@@ -50,7 +50,7 @@ export function mockRoutes({ origin, destination, condition }) {
     distanceM: 1300, durationMin: 18, maxSlopeLevel: 2, stairsCount: 0, warnings: [],
     sections: [
       { level: 1, distanceM: 450, estimated: false },
-      { level: 2, distanceM: 300, estimated: true },
+      { level: 2, distanceM: 300, estimated: true, caution: true },
       { level: 1, distanceM: 550, estimated: false },
     ],
     path: path(origin, destination, Math.max(origin.lng, destination.lng) + 0.004),

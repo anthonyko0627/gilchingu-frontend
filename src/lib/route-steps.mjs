@@ -80,6 +80,22 @@ function steepIn(from, to, sections, total, steepFrom) {
   return level ? { level, distanceM: Math.round(byLevel[level]) } : null;
 }
 
+/** [from, to] 안에 주의 구간(평균은 괜찮지만 짧게 재면 조건보다 가파른 곳)이 있는지 */
+function cautionIn(from, to, sections, total) {
+  let pos = 0;
+  return sections.some((s) => {
+    const start = pos;
+    pos += s.distanceM;
+    const overlap = Math.min(to * total, pos) - Math.max(from * total, start);
+    return s.caution === true && overlap > 0 && overlap >= Math.min(10, s.distanceM / 2);
+  });
+}
+
+/** 주의 구간이 몇 곳인지. 바로 이어진 구간은 한 곳으로 센다 */
+export function countCautions(sections) {
+  return (sections || []).filter((s, i, all) => s.caution === true && all[i - 1]?.caution !== true).length;
+}
+
 /** 좌표가 경로의 어디쯤인지 (0~1). 가장 가까운 선분 기준 */
 export function positionOnPath(path, lat, lng) {
   const kx = Math.cos((lat * Math.PI) / 180);
@@ -100,7 +116,8 @@ export function positionOnPath(path, lat, lng) {
 }
 
 /**
- * 경로 → 안내 목록 [{ kind, title, distanceM, crossings, steep: { level, distanceM } | null, barriers }]
+ * 경로 → 안내 목록 [{ kind, title, distanceM, crossings, steep: { level, distanceM } | null, caution, barriers }]
+ * caution: 짧은 급경사가 있을 수 있는 길인지
  * barriers: 그 길에 있는 이동장벽 (쓸 수 있는 엘리베이터는 장벽이 아니므로 뺀다)
  * steepFrom: 이 단계부터 경사를 표시한다
  * kind: "walk"(길) 또는 "facility"(다리·지하보도·육교·계단…)
@@ -125,6 +142,7 @@ export function summarizeSteps(route, steepFrom = 3) {
       distanceM: x.distanceM,
       crossings: x.crossings,
       steep: steepIn(from, walked / stepTotal, sections, sectionTotal, steepFrom),
+      caution: cautionIn(from, walked / stepTotal, sections, sectionTotal),
       barriers: barriers.filter((b) => b.at >= from && b.at < to),
     };
   });
