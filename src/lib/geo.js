@@ -39,7 +39,7 @@ export function splitPathBySections(path, sections) {
         need = 0;
       }
     }
-    result.push({ level: section.level, estimated: section.estimated !== false, coords });
+    result.push({ level: section.level, estimated: section.estimated !== false, caution: section.caution === true, coords });
   }
   return result;
 }

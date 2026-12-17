@@ -186,7 +186,7 @@ export default function InfoPage() {
           <p className="flex gap-2 rounded-lg bg-zinc-100 p-3 text-[0.8125rem] text-zinc-600">
             <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>
-              경사도(%)는 100m를 갈 때 몇 m 올라가는지예요. 경로 위 25m마다 고도를 재서 계산한 <b>추정값</b>이라 짧은 경사로나 보도 턱은 놓칠 수 있어요.
+              경사도(%)는 100m를 갈 때 몇 m 올라가는지예요. 고도 데이터로 앞뒤 90m를 평균 낸 <b>추정값</b>이라 짧은 경사로나 보도 턱은 놓칠 수 있어요. 짧게 쟀을 때 내 기준보다 가파른 곳은 길 찾기에서 “짧은 급경사”로 알려드려요.
               {" "}<Link href="/my" className="font-semibold text-brand-ink underline underline-offset-2">내 기준 바꾸기</Link>
             </span>
           </p>

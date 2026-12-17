@@ -209,7 +209,7 @@
 |---|---|---|
 | 404 · 오류 화면 | 아이콘 · 제목 · 설명 · 버튼 2개. 오류 화면은 "다시 시도" | `app/not-found.js`, `app/error.js`, `components/common/status-screen.jsx` |
 | 약관 전문 | 왼쪽 약관 목록(휴대폰은 위쪽 가로) + 조항. 푸터 링크와 약관 동의의 "전문 보기"가 여기로 와요 | `app/terms/[id]/page.js`, `lib/terms.js` |
-| 경사 신뢰도 | 경로 카드 막대에서 추정 구간은 빗금, "확인됨 N% · 추정 N%" 범례. 카드 아래 "경사 요약"은 단계별 거리 합계, "가는 길"은 T맵 조각을 길 이름별로 묶은 안내(`lib/route-steps.mjs`). 지도는 추정 구간에 흰 점선 | `slope-bar.jsx`, `find-page.jsx`, `route-guide.jsx`, `route-map.jsx` |
+| 경사 신뢰도 | 경로 카드 막대에서 추정 구간은 빗금, "확인됨 N% · 추정 N%" 범례. 카드 아래 "경사 요약"은 단계별 거리 합계, "가는 길"은 T맵 조각을 길 이름별로 묶은 안내(`lib/route-steps.mjs`). 지도는 추정 구간에 흰 점선. 평균 경사는 조건에 맞지만 짧게 재면 더 가파른 곳(`sections[].caution`)은 갈색 점선과 "짧은 급경사가 있을 수 있어요" | `slope-bar.jsx`, `find-page.jsx`, `route-guide.jsx`, `route-map.jsx` |
 | 인터넷 끊김 | 헤더 아래 검은 띠 안내 → 다시 연결되면 "다시 연결됐어요" 3초. 길 찾기는 연결되면 자동으로 다시 찾음 | `components/network-banner.jsx`, `lib/network.js`, `lib/api.js`(`OFFLINE`) |
 | 제보 사진 | 1장, 10MB까지, 긴 변 1024px JPEG로 줄여서 저장. 저장 공간이 모자라면 사진만 빼고 접수. 관리자 상세에서 사진 보기 | `report-form.jsx`, `lib/image.js`, `admin-page.jsx` |
 | 이동장벽 지도 | 종류별 색·아이콘 표시, 지나갈 수 없으면 ✕. 표시를 누르면 목록에서 그 항목을 고름 (키보드 Enter/Space 가능). 종류 필터가 지도에도 적용 | `components/info/barrier-map.jsx` |

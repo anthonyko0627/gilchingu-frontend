@@ -23,7 +23,7 @@ export function confirmedPercent(sections) {
 export default function SlopeBar({ sections, className = "" }) {
   const total = sections.reduce((sum, s) => sum + s.distanceM, 0) || 1;
   const label = sections
-    .map((s) => `${s.level}단계 ${formatDistance(s.distanceM)} ${isEstimated(s) ? "추정" : "확인됨"}`)
+    .map((s) => `${s.level}단계 ${formatDistance(s.distanceM)} ${isEstimated(s) ? "추정" : "확인됨"}${s.caution ? " 짧은 급경사 주의" : ""}`)
     .join(", ");
   return (
     <div role="img" aria-label={`구간별 경사: ${label}`} className={`flex h-2.5 gap-0.5 overflow-hidden rounded-full ${className}`}>

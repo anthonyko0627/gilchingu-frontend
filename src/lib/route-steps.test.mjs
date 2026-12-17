@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distanceByLevel, roadName, summarizeSteps } from "./route-steps.mjs";
+import { countCautions, distanceByLevel, roadName, summarizeSteps } from "./route-steps.mjs";
 
 const step = (name, distanceM, facility = "11") => ({ description: `${name}, ${distanceM}m`, distanceM, facility });
 const flat = (distanceM) => [{ level: 1, distanceM }];
@@ -35,6 +35,13 @@ test("가파른 구간은 그 길에 가장 높은 단계로 붙는다", () => {
 test("두 길에 걸친 짧고 가파른 구간도 빠지지 않는다", () => {
   const list = summarizeSteps({ steps: [step("가로", 100), step("나로", 100)], sections: [{ level: 1, distanceM: 97 }, { level: 5, distanceM: 6 }, { level: 1, distanceM: 97 }] });
   assert.ok(list.some((x) => x.steep?.level === 5));
+});
+test("짧은 급경사 주의는 그 길에만 붙고, 이어진 구간은 한 곳으로 센다", () => {
+  const sections = [{ level: 1, distanceM: 120 }, { level: 2, distanceM: 25, caution: true }, { level: 3, distanceM: 25, caution: true }, { level: 1, distanceM: 30 }];
+  assert.deepEqual(summarizeSteps({ steps: [step("가로", 100), step("나로", 100)], sections }).map((x) => x.caution), [false, true]);
+  assert.equal(countCautions(sections), 1);
+  assert.equal(countCautions([{ level: 1, distanceM: 10 }]), 0);
+  assert.equal(countCautions(undefined), 0);
 });
 test("안내가 없어도 오류가 나지 않는다", () => assert.deepEqual(summarizeSteps({}), []));
 test("단계별 거리를 합친다", () =>

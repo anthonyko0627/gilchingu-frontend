@@ -92,6 +92,12 @@ function GuideStep({ step }) {
           {slopeOf(step.steep.level).name} {step.steep.level}단계 · {formatDistance(step.steep.distanceM)}
         </p>
       )}
+      {step.caution && (
+        <p className="mt-1 flex w-fit items-center gap-1.5 rounded-md border border-dashed border-[#8a4b0f] px-2 py-1 text-[0.8125rem] font-semibold text-[#8a4b0f]">
+          <TriangleAlert size={14} className="shrink-0" aria-hidden="true" />
+          짧은 급경사가 있을 수 있어요
+        </p>
+      )}
       {step.barriers.map((b) => {
         const t = BARRIER_TYPES[b.type] || BARRIER_TYPES.ETC;
         return (
