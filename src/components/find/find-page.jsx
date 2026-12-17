@@ -187,7 +187,7 @@ export default function FindPage() {
             )}
             {state.status === "loading" && <LoadingCards />}
             {state.status === "error" && (
-              <ErrorState error={state.error} onRetry={() => runSearch(destination, condition, origin)} />
+              <ErrorState error={state.error} destination={destination} onRetry={() => runSearch(destination, condition, origin)} />
             )}
             {state.status === "done" && (
               <Results
@@ -589,7 +589,8 @@ function LoadingCards() {
   );
 }
 
-function ErrorState({ error, onRetry }) {
+function ErrorState({ error, destination, onRetry }) {
+  if (error.code === "TOO_CLOSE") return <TooClose destination={destination} />;
   if (error.code === "OUT_OF_SERVICE_AREA") {
     return (
       <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-5">
@@ -616,6 +617,24 @@ function ErrorState({ error, onRetry }) {
       <h2 className="text-lg font-bold">길을 찾지 못했어요</h2>
       <p className="text-[0.9375rem] text-zinc-600">{error.message}</p>
       <Button variant="outline" onClick={onRetry} className="self-start">다시 시도</Button>
+    </div>
+  );
+}
+
+/** 출발지와 도착지가 거의 같음: 찾을 길은 없지만 도착지는 저장할 수 있게 한다 */
+function TooClose({ destination }) {
+  const savedPlaces = useStore((s) => s.savedPlaces);
+  const placeSaved = isPlaceSaved(savedPlaces, destination);
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-5" role="status">
+      <MapPin size={24} className="text-brand-ink" aria-hidden="true" />
+      <h2 className="text-lg font-bold">출발지와 도착지가 너무 가까워요</h2>
+      <p className="text-[0.9375rem] text-zinc-600">바로 근처라 안내할 길이 없어요. 다른 곳을 찾으려면 출발지나 도착지를 바꿔 주세요.</p>
+      {destination && (
+        <Button variant="outline" className="self-start" disabled={placeSaved} onClick={() => savePlace(destination)}>
+          {placeSaved ? "저장한 장소" : "도착지 저장"}
+        </Button>
+      )}
     </div>
   );
 }
