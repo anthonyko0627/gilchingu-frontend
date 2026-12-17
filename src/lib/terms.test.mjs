@@ -57,3 +57,5 @@ test("확인된 회사 정보와 문의처", () => {
   assert.ok(text.includes("support.google.com/policies/contact/general_privacy_form"));
   assert.ok(text.includes("oracle.com/legal/privacy/rights"));
 });
+
+test("보던 길 찾기를 탭에 잠깐 남긴다고 적혀 있다", () => assert.ok(all(privacy).includes("지금 보고 있는 길 찾기")));
